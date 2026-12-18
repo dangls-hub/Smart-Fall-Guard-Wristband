@@ -1,5 +1,6 @@
 -- [SP1-INF-02 & SP3-INF-01] Phụ trách: Trần Đình Nam
 -- Lược đồ CSDL: devices, telemetry_logs, fall_events (kèm cột is_synced), command_logs
+-- [SP2-BE-01] Cột ingest của fall_events và chỉ mục chống trùng: xem database/migrations/001_fall_events_ingest.sql
 
 CREATE TABLE IF NOT EXISTS devices (
     device_id VARCHAR(64) PRIMARY KEY,
@@ -27,8 +28,16 @@ CREATE TABLE IF NOT EXISTS fall_events (
     pitch_angle FLOAT,
     is_resolved BOOLEAN DEFAULT FALSE,
     is_synced BOOLEAN DEFAULT FALSE,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    event_id VARCHAR(64),
+    source VARCHAR(16),
+    boot_id VARCHAR(64),
+    uptime_ms BIGINT,
+    occurred_at TIMESTAMP,
+    received_at TIMESTAMP
 );
+
+CREATE UNIQUE INDEX IF NOT EXISTS fall_events_device_event_uq ON fall_events (device_id, event_id);
 
 CREATE TABLE IF NOT EXISTS command_logs (
     id SERIAL PRIMARY KEY,

@@ -1,5 +1,5 @@
-// [SP1-BE-01] Phụ trách: Nguyễn Hữu Chính
-// Kết nối MQTT Broker, subscribe topic fallguard/v1/devices/+/+ và điều phối dữ liệu
+// [SP1-BE-01 & SP2-BE-01] Phụ trách: Nguyễn Hữu Chính
+// Kết nối MQTT Broker, subscribe topic fallguard/v1/devices/+/+, điều phối dữ liệu và publish event_ack
 const fs = require('node:fs');
 const path = require('node:path');
 const net = require('node:net');
@@ -108,6 +108,18 @@ function createMqttService({ env = process.env, connect = mqtt.connect, logger =
         return client;
     }
 
+    // Resolves after the broker's PUBACK for QoS 1. While offline, MQTT.js keeps QoS 1 packets
+    // in its outgoing store and sends them after reconnect. Never retained: ACKs are one-shot.
+    function publish(topic, data, { qos = 1 } = {}) {
+        if (stopping || !client) return Promise.reject(new Error('[MQTT] Not running'));
+        return new Promise((resolve, reject) => {
+            client.publish(topic, JSON.stringify(data), { qos, retain: false }, error => {
+                if (error) reject(new Error(`[MQTT] Publish failed (${errorCode(error)})`));
+                else resolve();
+            });
+        });
+    }
+
     function stop() {
         if (stopPromise) return stopPromise;
         stopping = true;
@@ -117,7 +129,8 @@ function createMqttService({ env = process.env, connect = mqtt.connect, logger =
                 client.stream?.destroy();
                 reject(new Error('[MQTT] Client shutdown timed out'));
             }, stopTimeoutMs);
-            // No outbound business messages in this consumer: do not wait for protocol ACKs.
+            // Pending event_ack publishes are dropped: the device retries the same event_id
+            // and the backend acknowledges the duplicate after restart.
             try {
                 client.end(true, {}, () => {
                     clearTimeout(timer);
@@ -132,7 +145,7 @@ function createMqttService({ env = process.env, connect = mqtt.connect, logger =
         });
         return stopPromise;
     }
-    return { start, stop };
+    return { start, stop, publish };
 }
 
 module.exports = { createMqttService, readConfig, DEVICE_TOPIC };
