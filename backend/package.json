@@ -11,7 +11,8 @@
     "check:db": "node check-db.js",
     "test:postgres": "node --test test/postgres.integration.js",
     "test:api-postgres": "node --test test/api.integration.js",
-    "test:alert-postgres": "node --test test/alert.integration.js"
+    "test:alert-postgres": "node --test test/alert.integration.js",
+    "test:storage-postgres": "node --test test/storage.integration.js"
   },
   "dependencies": {
     "cors": "^2.8.5",

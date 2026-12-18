@@ -37,13 +37,52 @@ function createDatabase(env = process.env, logger = console, {
     // Idle connections can fail outside a query; never log credentials or SQL.
     pool.on('error', () => logger.error('[DB] Idle connection failed; pool will replace it'));
     let closing;
+    const transactions = new Set();
     return {
         async query(text, values) {
             if (closing) throw new Error('[DB] Database is closed');
             return pool.query(text, values);
         },
+        transaction(callback) {
+            if (closing) return Promise.reject(new Error('[DB] Database is closed'));
+            if (typeof callback !== 'function') return Promise.reject(new TypeError('[DB] Transaction requires a callback'));
+            const job = (async () => {
+                const client = await pool.connect();
+                let active = true;
+                let discard = false;
+                try {
+                    await client.query('BEGIN');
+                    const result = await callback({
+                        async query(text, values) {
+                            if (!active) throw new Error('[DB] Transaction has ended');
+                            return client.query(text, values);
+                        },
+                    });
+                    active = false;
+                    const commit = await client.query('COMMIT');
+                    // PostgreSQL answers ROLLBACK if a callback swallowed a SQL error.
+                    if (commit.command !== 'COMMIT') throw new Error('[DB] Transaction was rolled back');
+                    return result;
+                } catch (error) {
+                    active = false;
+                    try {
+                        await client.query('ROLLBACK');
+                    } catch {
+                        discard = true;
+                    }
+                    throw error;
+                } finally {
+                    active = false;
+                    client.release(discard);
+                }
+            })().finally(() => transactions.delete(job));
+            transactions.add(job);
+            return job;
+        },
         close() {
-            if (!closing) closing = pool.end();
+            // Accepted callbacks retain their pinned client, even if shutdown starts
+            // between two queries or while a transaction is waiting for a connection.
+            if (!closing) closing = Promise.allSettled([...transactions]).then(() => pool.end());
             return closing;
         },
     };
