@@ -62,6 +62,11 @@ function get(port) {
     });
 }
 
+// HTTP liveness only: the API answers whether or not PostgreSQL is reachable.
+function assertServes(status) {
+    assert.ok([200, 503].includes(status), `Unexpected HTTP status ${status}`);
+}
+
 test('real Mosquitto local acceptance (no mocks)', { timeout: 45000 }, async t => {
     assert.equal(process.versions.node.split('.')[0], '22', 'Run acceptance with Node.js 22');
     assert.equal(process.env.MQTT_PROTOCOL, 'mqtt', 'This suite validates local MQTT, not TLS');
@@ -111,7 +116,7 @@ test('real Mosquitto local acceptance (no mocks)', { timeout: 45000 }, async t =
         await until(() => subscriptions() === 1, 'backend SUBACK');
         assert.equal(mqttClient.connected, true);
         assert.equal(mqttClient.listenerCount('message'), 1);
-        assert.equal(await get(port), 501); // SP1-BE-02 route exists; business query is not implemented.
+        assertServes(await get(port)); // SP2-BE-02: 200 with PostgreSQL up, JSON 503 when it is down.
         observer = await connectClient(base, 'backend observer', clients);
         observer.on('message', (messageTopic, payload) => {
             try { observed.push({ topic: messageTopic, data: JSON.parse(payload.toString()) }); } catch {}
@@ -141,7 +146,7 @@ test('real Mosquitto local acceptance (no mocks)', { timeout: 45000 }, async t =
         const sample = data(id1, 'after-invalid');
         await publish(device1, topic(id1), sample);
         await until(() => received(sample.sample_id).length === 1, 'delivery after invalid JSON');
-        assert.equal(await get(port), 501);
+        assertServes(await get(port));
     });
 
     await t.test('ACL blocks cross-device publish, with positive subscriber controls', async () => {
@@ -164,10 +169,10 @@ test('real Mosquitto local acceptance (no mocks)', { timeout: 45000 }, async t =
         compose('stop', '-t', '3', 'mosquitto');
         stopped = true;
         await until(() => !mqttClient.connected, 'broker disconnect');
-        assert.equal(await get(port), 501);
+        assertServes(await get(port));
         await until(() => records.some(record => record.args[0].includes('Reconnecting')), 'retry while broker is stopped');
-        assert.equal(await get(port), 501);
-        console.log('[Evidence] Broker stopped: HTTP 501 twice; backend retry observed');
+        assertServes(await get(port));
+        console.log('[Evidence] Broker stopped: HTTP still served twice; backend retry observed');
     });
 
     await t.test('broker restart restores one subscription and one delivery per sample', async () => {
@@ -184,7 +189,7 @@ test('real Mosquitto local acceptance (no mocks)', { timeout: 45000 }, async t =
         await pause(500);
         assert.equal(received(sample.sample_id).length, 1);
         assert.equal(subscriptions(), 2);
-        assert.equal(await get(port), 501);
+        assertServes(await get(port));
         console.log('[Evidence] Same client; 1 message listener; 2 SUBACKs across 2 connections; new sample handled once');
     });
 

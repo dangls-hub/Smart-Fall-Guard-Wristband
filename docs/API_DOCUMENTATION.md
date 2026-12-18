@@ -1,52 +1,33 @@
-# REST API — khung Spiral 1 và kế hoạch tiếp theo
+# REST API — SP2-BE-02
 
-SP1-BE-02 khai báo hai route GET qua controllers hiện có. **Route đã tồn tại nhưng chưa có truy vấn nghiệp vụ**: luôn trả HTTP **501** với JSON lỗi, không đọc CSDL, không trả dữ liệu giả hoặc danh sách rỗng thay cho kết quả truy vấn. Backend local mặc định `http://127.0.0.1:5000`, frontend `http://localhost:5173`.
+Phụ trách: Nguyễn Hữu Chính. Bốn endpoint dưới đây **đọc/ghi PostgreSQL thật** qua `database/db_helper.js`, dùng chung pool với heartbeat. Backend local mặc định `http://127.0.0.1:5000`, frontend `http://localhost:5173`. Chưa có xác thực/phân quyền: giữ backend ở loopback (xem cuối tài liệu).
 
-## Hợp đồng hiện tại
+## Tóm tắt
 
-| Method | URL | Mục đích dự kiến | Hiện tại |
+| Method | URL | Mục đích | Thành công |
 |---|---|---|---|
-| GET | `/api/devices` | Danh sách thiết bị người dùng được phép xem | 501, `error.code = NOT_IMPLEMENTED` |
-| GET | `/api/events` | Lịch sử sự kiện người dùng được phép xem | 501, `error.code = NOT_IMPLEMENTED` |
+| GET | `/api/devices` | Danh sách vòng tay, % pin, ONLINE/OFFLINE | 200 |
+| GET | `/api/devices/:id/telemetry` | 50 mẫu gia tốc gần nhất để vẽ đồ thị ban đầu | 200 |
+| GET | `/api/events` | Nhật ký ngã trong ngày (giờ Việt Nam) | 200 |
+| POST | `/api/events/:id/resolve` | Đánh dấu sự kiện đã được hỗ trợ an toàn | 200 |
 
-Không cần request body. Query/filter/phân trang như `device_id`, `from`, `to`, `limit` chưa được hỗ trợ: không áp dụng và không được coi là đã lọc dữ liệu; request có query vẫn trả cùng 501. Hiện chưa có xác thực/phân quyền REST, đọc dữ liệu, thay đổi trạng thái hoặc downlink. CORS không thay thế xác thực.
+Mọi response là JSON. Thành công: `{ "data": ..., "meta"?: ... }`. Lỗi: `{ "error": { "code", "message" } }`. Thời gian trả về dạng ISO-8601 UTC (`...Z`).
 
-Khởi động backend theo README với Node 22 và cấu hình MQTT hợp lệ; không cần CSDL để hai stub này phản hồi. Broker tạm thời không sẵn sàng cũng không chặn Express phục vụ. Ví dụ gọi từ PowerShell:
+## Cấu hình
+
+Backend tạo pool khi `.env` có đủ `DB_HOST`, `DB_PORT`, `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` (hoặc khi `HEARTBEAT_ENABLED=true`, khi đó thiếu cấu hình là lỗi khởi động). Pool kết nối lười: PostgreSQL tạm dừng không chặn HTTP/MQTT khởi động; API trả 503 cho đến khi CSDL sẵn sàng. Timeout: kết nối 1,5 s, statement 2 s, query 3 s.
+
+Trạng thái ONLINE/OFFLINE chỉ đúng khi heartbeat (SP2-INF-02) đang ghi `last_seen`; bật `HEARTBEAT_ENABLED=true`.
+
+Helper đặt timezone UTC cho từng connection để các giá trị `TIMESTAMP DEFAULT CURRENT_TIMESTAMP` khớp quy ước UTC của API. Dữ liệu cũ và dữ liệu chèn bằng công cụ khác cần tuân theo [quy ước timezone](DATABASE.md#quy-ước-timezone-và-dữ-liệu-cũ); thay đổi cấu hình không tự chuyển đổi timestamp đã lưu.
+
+## GET /api/devices
+
+Sắp xếp theo `device_id`. Không nhận query; tham số lạ bị bỏ qua.
 
 ```powershell
-curl.exe -i http://127.0.0.1:5000/api/devices
-curl.exe -i http://127.0.0.1:5000/api/events
+curl.exe -s http://127.0.0.1:5000/api/devices
 ```
-
-`GET /api/devices` trả `HTTP/1.1 501 Not Implemented`, `Content-Type: application/json; charset=utf-8`:
-
-```json
-{
-  "error": {
-    "code": "NOT_IMPLEMENTED",
-    "message": "API danh sách thiết bị chưa được triển khai."
-  }
-}
-```
-
-`GET /api/events` trả cùng status/content type, với thông báo riêng:
-
-```json
-{
-  "error": {
-    "code": "NOT_IMPLEMENTED",
-    "message": "API lịch sử sự kiện chưa được triển khai."
-  }
-}
-```
-
-**404 khác 501**: đường dẫn chưa khai báo, ví dụ `GET /api/not-a-route`, vẫn trả 404 mặc định của Express; chưa cam kết JSON envelope cho 404. Hai route trên đã được khai báo nên trả 501 thay vì 404. Không có response 200 hoặc kết quả đọc database từ hai handler hiện tại.
-
-## Ví dụ thành công dự kiến ở Spiral 2 — chưa triển khai
-
-Các ví dụ HTTP 200 bên dưới chỉ là **đề xuất hợp đồng để phối hợp**, không phải dữ liệu demo mà backend đang trả. Envelope `data`, quy tắc null, timezone, phân trang và quyền truy cập phải được chốt khi triển khai nghiệp vụ.
-
-`GET /api/devices`, HTTP 200 dự kiến:
 
 ```json
 {
@@ -55,49 +36,123 @@ Các ví dụ HTTP 200 bên dưới chỉ là **đề xuất hợp đồng để
       "device_id": "esp32_001",
       "mac_address": null,
       "battery_level": 87,
-      "status": "OFFLINE",
-      "last_seen": "2026-11-08T10:00:00.000Z"
+      "status": "ONLINE",
+      "last_seen": "2026-12-18T09:22:23.485Z"
     }
   ]
 }
 ```
 
-Các trường tương ứng bảng `devices` trong `database/schema.sql`; status/last_seen cần được cập nhật từ luồng nhận dữ liệu khi luồng đó được triển khai, không suy trạng thái thật từ UI tĩnh hoặc retained status cũ.
+- `status` được tính khi đọc: `ONLINE` chỉ khi cột `status = 'ONLINE'` **và** `last_seen` cách hiện tại dưới 15 giây (cùng ngưỡng với heartbeat). Như vậy bản ghi ONLINE cũ không bị báo nhầm là đang online khi heartbeat tắt hoặc chưa kịp quét.
+- `last_seen` có thể `null`. Danh sách rỗng trả `{"data": []}`.
+- **Giới hạn:** chưa có luồng nào cập nhật `battery_level`. Heartbeat tạo thiết bị mới với giá trị mặc định của schema là **100**, nên con số này chưa phải phần trăm pin đo được cho đến khi telemetry ingest ghi cột này.
 
-`GET /api/events`, HTTP 200 dự kiến theo schema nền hiện có:
+## GET /api/devices/:id/telemetry
+
+`:id` gồm chữ, số, `_`, `-`, tối đa 64 ký tự (cùng quy tắc topic MQTT). Trả 50 mẫu mới nhất theo `created_at`, **sắp xếp cũ → mới** để vẽ đồ thị trực tiếp. Số điểm cố định 50; chưa hỗ trợ `limit`.
+
+```powershell
+curl.exe -s http://127.0.0.1:5000/api/devices/esp32_001/telemetry
+```
+
+```json
+{
+  "data": [
+    { "id": 111, "ax": 0.01, "ay": -0.02, "az": 0.99, "svm": 0.99, "pitch": 2.5,
+      "created_at": "2026-12-18T09:22:23.485Z" }
+  ],
+  "meta": { "device_id": "esp32_001", "limit": 50 }
+}
+```
+
+| Trường hợp | Status | `error.code` |
+|---|---|---|
+| Thiết bị có nhưng chưa có telemetry | 200, `data: []` | — |
+| `device_id` sai định dạng | 400 | `INVALID_DEVICE_ID` |
+| Thiết bị không tồn tại | 404 | `DEVICE_NOT_FOUND` |
+
+**Giới hạn:** backend chưa ghi telemetry MQTT vào `telemetry_logs`, nên hiện chỉ có dữ liệu khi được chèn trực tiếp vào CSDL. Bảng chưa có index `(device_id, created_at)`; cần bổ sung bằng migration khi dữ liệu lớn.
+
+## GET /api/events
+
+Mặc định trả sự kiện của **hôm nay theo giờ Việt Nam** (`Asia/Ho_Chi_Minh`, UTC+7): khoảng `[00:00, 24:00)` giờ địa phương, tức `[17:00Z hôm trước, 17:00Z)`. Tham số tùy chọn `date=YYYY-MM-DD` để xem ngày khác. Sắp xếp mới → cũ.
+
+```powershell
+curl.exe -s http://127.0.0.1:5000/api/events
+curl.exe -s "http://127.0.0.1:5000/api/events?date=2026-11-09"
+```
 
 ```json
 {
   "data": [
     {
-      "id": 1,
+      "id": 10,
       "device_id": "esp32_001",
       "svm_peak": 3.42,
-      "pitch_angle": 68.0,
+      "pitch_angle": 68,
       "is_resolved": false,
       "is_synced": false,
-      "created_at": "2026-11-08T10:00:00.000Z"
+      "created_at": "2026-12-18T09:22:23.485Z"
     }
-  ]
+  ],
+  "meta": { "date": "2026-12-18", "time_zone": "Asia/Ho_Chi_Minh" }
 }
 ```
 
-`id` ở ví dụ là khóa `SERIAL` của `fall_events`, không phải MQTT `event_id`. `pitch_angle` là tên cột schema hiện tại, chưa có mapping từ payload MQTT `pitch`. Các chuỗi thời gian UTC chỉ minh họa định dạng API dự kiến; các cột SQL hiện là `TIMESTAMP`, chưa có cơ chế chuẩn hóa timezone trong helper.
+`date` sai định dạng, không phải ngày có thật (ví dụ `2026-02-30`) hoặc bị lặp → 400 `INVALID_DATE`.
 
-Theo `ARCHITECTURE_REVIEW.md` và `MQTT_TOPICS_SPEC.md`, ingest sau này cần `event_id`, `UNIQUE(device_id,event_id)`, thời điểm xảy ra/nhận và ACK sau commit. Những trường/migration đó **chưa có trong schema nền**, phải phối hợp Nam ở task tương ứng trước khi hứa dedup/ACK hoặc truy vấn dữ liệu đó. BE-02 không sửa schema/helper và không triển khai persistence.
+`id` là khóa `SERIAL` của `fall_events`, không phải MQTT `event_id`. `created_at` hiện là thời điểm **ghi vào CSDL**; schema nền chưa có `event_id`, `occurred_at`/`received_at` (xem `ARCHITECTURE_REVIEW.md`). Sự kiện gửi bù sẽ được xếp theo thời điểm ghi cho đến khi có migration đó. Hiện chưa có luồng ingest alert MQTT → `fall_events` (thuộc SP2-BE-01).
 
-## Các endpoint Spiral sau — dự kiến, chưa khai báo
+## POST /api/events/:id/resolve
 
-| Endpoint dự kiến | Mục đích | Điều kiện khi triển khai |
+Đặt `is_resolved = true`, **không xóa** sự kiện. Không cần body; nếu gửi body `application/json` thì body phải hợp lệ. Gọi lại là idempotent: vẫn 200, `meta.already_resolved = true`, không ghi lại.
+
+```powershell
+curl.exe -s -X POST http://127.0.0.1:5000/api/events/10/resolve
+```
+
+```json
+{
+  "data": { "id": 10, "device_id": "esp32_001", "svm_peak": 3.42, "pitch_angle": 68,
+            "is_resolved": true, "is_synced": false, "created_at": "2026-12-18T09:22:23.485Z" },
+  "meta": { "already_resolved": false }
+}
+```
+
+| Trường hợp | Status | `error.code` |
 |---|---|---|
-| GET `/api/devices/:id/telemetry` | Mẫu giám sát gần nhất | Kiểm tra quyền, giới hạn số điểm/phân trang |
-| POST `/api/events/:id/resolve` | Ghi nhận hỗ trợ/báo nhầm | Xác thực, quyền, audit; không xóa sự kiện |
-| POST `/api/devices/:id/command` | Gửi lệnh MQTT | Whitelist action/params; trả command_id và trạng thái chờ ACK |
+| `id` không phải số nguyên dương ≤ 2147483647 | 400 | `INVALID_EVENT_ID` |
+| Không có sự kiện | 404 | `EVENT_NOT_FOUND` |
+| Body không phải JSON | 400 | `INVALID_JSON` |
 
-Các route dự kiến trên hiện vẫn trả 404; không được tự xem là API đang hoạt động.
+**Giới hạn:** schema chưa có `resolved_at`/`resolved_by`, nên chưa lưu vết ai xử lý và lúc nào. Resolve không gửi `CANCEL_ALARM` xuống thiết bị (lệnh downlink thuộc SP3-BE-02).
+
+## Lỗi chung
+
+| Status | `error.code` | Khi nào |
+|---|---|---|
+| 503 | `DATABASE_NOT_CONFIGURED` | `.env` thiếu cấu hình PostgreSQL |
+| 503 | `DATABASE_UNAVAILABLE` | Không kết nối được, sai mật khẩu, CSDL đang tắt hoặc timeout; client có thể thử lại |
+| 500 | `INTERNAL_ERROR` | Lỗi truy vấn khác, ví dụ thiếu bảng |
+| 404 | — | Đường dẫn chưa khai báo, ví dụ `GET /api/not-a-route` (404 mặc định của Express) |
+
+Message lỗi và log backend là chuỗi cố định: không trả SQL, giá trị tham số hoặc chi tiết lỗi PostgreSQL cho client. Mọi truy vấn dùng tham số `$n`.
+
+## Kiểm thử
+
+- `npm test`: chạy kiểm thử HTTP thật với CSDL giả lập (`test/api.test.js`).
+- `npm run test:api-postgres`: chạy SQL trên PostgreSQL thật, dùng database thử dùng một lần. Đặt `API_TEST_DB` và `POSTGRES_DB` cùng tên `fallguard_api_*`, `DB_HOST=127.0.0.1`. Test chỉ ghi dữ liệu có `device_id` ngẫu nhiên và xóa sau khi chạy.
+
+Xem [kết quả kiểm chứng SP2-BE-02](VALIDATION.md#sp2-be-02--18122026).
+
+## Endpoint Spiral sau — chưa khai báo
+
+| Endpoint | Task | Ghi chú |
+|---|---|---|
+| POST `/api/devices/:id/command` | SP3-BE-02 | Whitelist action/params; trả `command_id`, chờ `command_ack` |
+
+Socket event `EMERGENCY_FALL_DETECTED` (SP2-BE-01) chưa triển khai. Khi có, client reconnect nên nạp lại sự kiện chưa xử lý bằng `GET /api/events` để không chỉ phụ thuộc push.
 
 ## Yêu cầu trước khi mở API ra ngoài
 
-Trước khi mở LAN/Internet: xác thực phiên/token, kiểm tra quyền người giám hộ theo thiết bị trên mọi endpoint và Socket.io room, HTTPS/WSS, giới hạn payload/rate và truy vấn SQL có tham số. Không để frontend dùng credentials broker/backend. Giữ backend mặc định loopback khi các điều kiện này chưa được triển khai.
-
-Socket event mục tiêu là `EMERGENCY_FALL_DETECTED`, vẫn chưa triển khai. Chỉ phát sau khi sự kiện được lưu; payload có event_id, device_id và thời điểm xảy ra/nhận. Cảnh báo gửi bù phải được nhận diện. Khi client reconnect, nạp lại sự kiện chưa xử lý từ REST để tránh chỉ phụ thuộc push. Không đánh dấu toàn bộ Spiral 1 hoàn thành từ việc có API stub.
+Trước khi mở LAN/Internet: xác thực phiên/token, kiểm tra quyền người giám hộ theo thiết bị trên mọi endpoint (đặc biệt resolve) và Socket.io room, HTTPS/WSS, giới hạn payload/rate. Hiện mọi client gọi được backend đều đọc được mọi thiết bị và resolve được mọi sự kiện. CORS không thay thế xác thực. Không để frontend dùng credentials broker/backend.

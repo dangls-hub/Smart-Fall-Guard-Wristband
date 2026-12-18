@@ -1,32 +1,41 @@
-// [SP1-BE-01 & SP2-BE-01] Phụ trách: Nguyễn Hữu Chính
-// Express + MQTT transport and optional device heartbeat.
+// [SP1-BE-01, SP2-BE-01 & SP2-BE-02] Phụ trách: Nguyễn Hữu Chính
+// Express + MQTT transport, PostgreSQL-backed REST API and optional device heartbeat.
 const path = require('node:path');
 require('dotenv').config({ path: path.resolve(__dirname, '../.env') });
 const express = require('express');
 const cors = require('cors');
 const { createMqttService } = require('./services/mqttService');
+const { createApiRouter, apiErrorHandler } = require('./routes/api');
 const { createDatabase } = require('../database/db_helper');
 const { createHeartbeat } = require('../services/heartbeat_daemon');
+
+const DB_KEYS = ['DB_HOST', 'DB_PORT', 'POSTGRES_DB', 'POSTGRES_USER', 'POSTGRES_PASSWORD'];
 
 function startServer({ env = process.env, logger = console, shutdownTimeoutMs = 5000 } = {}) {
     const app = express();
     const PORT = env.PORT || 5000;
     const HOST = env.HOST || '127.0.0.1';
-    app.use(cors({ origin: env.CORS_ORIGIN || 'http://localhost:5173' }));
-    app.use(express.json());
-    app.use('/api', require('./routes/api'));
 
-    const db = env.HEARTBEAT_ENABLED === 'true' ? createDatabase(env, logger, {
+    // One pool shared by REST and heartbeat. The pool connects lazily, so HTTP and MQTT
+    // still start while PostgreSQL is down; API calls then answer 503 instead of hanging.
+    // Heartbeat requires the database; without DB configuration the API answers 503.
+    const heartbeatEnabled = env.HEARTBEAT_ENABLED === 'true';
+    const dbConfigured = DB_KEYS.every(key => typeof env[key] === 'string' && env[key].trim());
+    const db = heartbeatEnabled || dbConfigured ? createDatabase(env, logger, {
         connectionTimeoutMillis: 1500,
         statementTimeoutMillis: 2000,
         queryTimeoutMillis: 3000,
     }) : undefined;
-    const heartbeat = db && createHeartbeat({ db, logger });
+    const heartbeat = heartbeatEnabled ? createHeartbeat({ db, logger }) : undefined;
+
+    app.use(cors({ origin: env.CORS_ORIGIN || 'http://localhost:5173' }));
+    app.use(express.json());
+    app.use('/api', createApiRouter({ db, logger }));
+    app.use('/api', apiErrorHandler(logger));
     const mqttService = createMqttService({ env, logger, onMessage: heartbeat?.onMessage });
 
     async function stopHeartbeat() {
         await heartbeat?.stop();
-        await db?.close();
     }
 
     let server;
@@ -38,7 +47,7 @@ function startServer({ env = process.env, logger = console, shutdownTimeoutMs = 
         });
     } catch (error) {
         void mqttService.stop().catch(() => {});
-        void stopHeartbeat().catch(() => {});
+        void stopHeartbeat().finally(() => db?.close()).catch(() => {});
         throw error;
     }
     const sockets = new Set();
@@ -55,6 +64,8 @@ function startServer({ env = process.env, logger = console, shutdownTimeoutMs = 
             let timer;
             try {
                 await Promise.race([
+                    // Active REST handlers may still need a second query while HTTP drains.
+                    // Keep the shared pool open until all consumers have stopped.
                     Promise.all([
                         new Promise((resolve, reject) => server.close(error => {
                             if (error && error.code !== 'ERR_SERVER_NOT_RUNNING') reject(error);
@@ -62,7 +73,7 @@ function startServer({ env = process.env, logger = console, shutdownTimeoutMs = 
                         })),
                         mqttService.stop(),
                         stopHeartbeat(),
-                    ]),
+                    ]).then(() => db?.close()),
                     new Promise((_, reject) => {
                         timer = setTimeout(() => {
                             for (const socket of sockets) socket.destroy();

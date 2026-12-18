@@ -2,7 +2,7 @@
 
 Dự án Bài tập lớn IoT — Nhóm 4, GEHIHI. Kế hoạch triển khai: 01/11–30/11/2026.
 
-> **Tiến độ 24/11/2026: chưa có bản chạy đầu-cuối.** Express đã nhận JSON từ Mosquitto thật và PostgreSQL helper đã được kiểm thử local. Spiral 2 bổ sung quy trình thiết lập MQTT qua TLS và heartbeat thiết bị lưu vào PostgreSQL. Firmware chính, luồng lưu sự kiện ngã, Socket.io và webhook vẫn chưa có triển khai. Dashboard hiện là giao diện tĩnh. Chưa đo độ chính xác, độ trễ đầu-cuối hoặc thời lượng pin. Xem [báo cáo hạ tầng](docs/INFRA_TEST_REPORT.md) để biết phạm vi kiểm chứng.
+> **Tiến độ 18/12/2026: chưa có bản chạy đầu-cuối.** Express đã nhận JSON từ Mosquitto thật và PostgreSQL helper đã được kiểm thử local. Spiral 2 bổ sung quy trình thiết lập MQTT qua TLS, heartbeat thiết bị lưu vào PostgreSQL và REST API đọc thiết bị/telemetry/sự kiện từ PostgreSQL (SP2-BE-02). Firmware chính, luồng lưu sự kiện ngã, Socket.io và webhook vẫn chưa có triển khai. Dashboard hiện là giao diện tĩnh. Chưa đo độ chính xác, độ trễ đầu-cuối hoặc thời lượng pin. Xem [báo cáo hạ tầng](docs/INFRA_TEST_REPORT.md) để biết phạm vi kiểm chứng.
 
 ## 1. Kiến trúc mục tiêu
 
@@ -126,9 +126,9 @@ Backend subscribe `fallguard/v1/devices/+/+` và log topic cùng JSON đã parse
 
 Với `.env` đã có, thêm `HEARTBEAT_ENABLED=true` để ghi heartbeat vào PostgreSQL. Thiết bị gửi trạng thái ONLINE mỗi 5 giây lên topic `fallguard/v1/devices/{device_id}/status`. Backend ghi `last_seen` theo thời gian nhận và quét thiết bị quá hạn mỗi 5 giây. Ngưỡng không hoạt động 15 giây cộng thêm tối đa một chu kỳ quét trong điều kiện bình thường.
 
-Chạy `npm test` trong `backend` với Node.js 22. Xem [kiểm chứng SP1-BE-01 và cách publish mẫu](docs/VALIDATION.md#sp1-be-01--28102026). API nghiệp vụ và luồng lưu sự kiện ngã, ACK và cảnh báo chưa được triển khai. Trang React và sketch hiện tại cũng chưa tạo chức năng phát hiện ngã.
+Chạy `npm test` trong `backend` với Node.js 22. Xem [kiểm chứng SP1-BE-01 và cách publish mẫu](docs/VALIDATION.md#sp1-be-01--28102026). Luồng ingest telemetry/sự kiện ngã từ MQTT, ACK và cảnh báo chưa được triển khai. Trang React và sketch hiện tại cũng chưa tạo chức năng phát hiện ngã.
 
-SP1-BE-02 có hai khung route `GET /api/devices` và `GET /api/events`: trả HTTP **501** với JSON `error.code = NOT_IMPLEMENTED`, không truy vấn CSDL hoặc trả dữ liệu giả. Query/filter chưa hỗ trợ; đường dẫn chưa khai báo vẫn trả 404. Xem [hợp đồng API và ví dụ gọi](docs/API_DOCUMENTATION.md) và [kiểm chứng BE-02](docs/VALIDATION.md#sp1-be-02--30102026). Việc có khung route chưa phải hoàn thành nghiệp vụ API hoặc toàn bộ Spiral 1.
+SP2-BE-02 triển khai `GET /api/devices`, `GET /api/devices/:id/telemetry` (50 mẫu gần nhất), `GET /api/events` (sự kiện trong ngày theo giờ Việt Nam, tùy chọn `?date=YYYY-MM-DD`) và `POST /api/events/:id/resolve`. API đọc/ghi PostgreSQL thật qua pool dùng chung với heartbeat; khi CSDL chưa cấu hình hoặc không kết nối được, API trả JSON 503 nhưng HTTP/MQTT vẫn chạy. Dữ liệu telemetry/sự kiện chỉ có khi luồng ingest MQTT được triển khai; `battery_level` hiện là giá trị mặc định của schema. Xem [hợp đồng API](docs/API_DOCUMENTATION.md) và [kiểm chứng SP2-BE-02](docs/VALIDATION.md#sp2-be-02--18122026). Chạy thử trên PostgreSQL thật bằng `npm run test:api-postgres` với database thử dùng một lần.
 
 Đã có bài nghiệm thu riêng `npm run test:mosquitto` dùng broker thật, không mock. Bài này **dừng/khởi động lại service Mosquitto local**; chỉ chạy với broker thử nghiệm ở `127.0.0.1`, đủ hai tài khoản thiết bị thật theo `.env.example`. Xem [kết quả và cách chạy nghiệm thu MQTT local](docs/VALIDATION.md#nghiệm-thu-mosquitto-thật-local--28102026).
 

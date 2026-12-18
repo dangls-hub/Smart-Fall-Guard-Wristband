@@ -25,6 +25,9 @@ function createDatabase(env = process.env, logger = console, {
         database: env.POSTGRES_DB,
         user: env.POSTGRES_USER,
         password: env.POSTGRES_PASSWORD,
+        // Baseline TIMESTAMP columns and API conversions use UTC. Apply on every
+        // connection, including replacements, regardless of role/server defaults.
+        options: '-c timezone=UTC',
         connectionTimeoutMillis,
         statement_timeout: statementTimeoutMillis,
         query_timeout: queryTimeoutMillis,

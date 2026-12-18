@@ -54,13 +54,23 @@ async function mockPeer(t) {
     return state;
 }
 
+// A PostgreSQL stand-in that drops every connection: the API must answer 503 quickly.
+async function deadDatabase(t) {
+    const server = net.createServer(socket => socket.destroy());
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    t.after(() => new Promise(resolve => server.close(resolve)));
+    return { DB_HOST: '127.0.0.1', DB_PORT: String(server.address().port), POSTGRES_DB: 'unused',
+        POSTGRES_USER: 'unused', POSTGRES_PASSWORD: 'unused', HEARTBEAT_ENABLED: 'false' };
+}
+
 async function childServer(t, mqttPort, extras = {}) {
     const child = fork(path.join(__dirname, 'fixtures/server-child.js'), [], {
         cwd: path.resolve(__dirname, '../..'),
         env: { ...process.env, HOST: '127.0.0.1', PORT: '0',
             MQTT_HOST: '127.0.0.1', MQTT_PORT: String(mqttPort), MQTT_PROTOCOL: 'mqtt',
             MQTT_USERNAME: 'test_backend', MQTT_PASSWORD: 'protocol-mock-only',
-            CORS_ORIGIN: 'http://test.local', ...extras },
+            CORS_ORIGIN: 'http://test.local', ...await deadDatabase(t), ...extras },
         stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
     });
     const state = { child, output: '', exit: null };
@@ -81,13 +91,24 @@ function request(port, method = 'GET') {
         const req = http.request({ hostname: '127.0.0.1', port, path: '/api/devices', method,
             headers: { Origin: 'http://test.local', 'Access-Control-Request-Method': 'GET' },
         }, response => {
-            response.resume();
-            response.on('end', () => resolve(response));
+            const chunks = [];
+            response.on('data', chunk => chunks.push(chunk));
+            response.on('end', () => {
+                response.body = Buffer.concat(chunks).toString('utf8');
+                resolve(response);
+            });
         });
         req.setTimeout(2000, () => req.destroy(new Error('HTTP request timed out')));
         req.on('error', reject);
         req.end();
     });
+}
+
+// HTTP liveness: /api/devices answers with a JSON 503 while PostgreSQL is unreachable.
+async function assertDatabaseUnavailable(port) {
+    const response = await request(port);
+    assert.equal(response.statusCode, 503);
+    assert.equal(JSON.parse(response.body).error.code, 'DATABASE_UNAVAILABLE');
 }
 
 test('real Express/MQTT.js with unavailable broker: HTTP/CORS, retries, SIGINT cleanup', { timeout: 15000 }, async t => {
@@ -97,13 +118,13 @@ test('real Express/MQTT.js with unavailable broker: HTTP/CORS, retries, SIGINT c
     const port = unused.address().port;
     await new Promise(resolve => unused.close(resolve));
     const state = await childServer(t, port);
-    assert.equal((await request(state.port)).statusCode, 501);
+    await assertDatabaseUnavailable(state.port);
     const preflight = await request(state.port, 'OPTIONS');
     assert.equal(preflight.statusCode, 204);
     assert.equal(preflight.headers['access-control-allow-origin'], 'http://test.local');
     await until(() => state.output.includes('Reconnecting'));
     assert.ok(state.output.includes('ECONNREFUSED'));
-    assert.equal((await request(state.port)).statusCode, 501);
+    await assertDatabaseUnavailable(state.port);
     state.child.send('SIGINT');
     await until(() => state.exit);
     assert.equal(state.exit.code, 0);
@@ -121,7 +142,7 @@ test('protocol mock: subscribe, valid/invalid JSON, real reconnect, SIGTERM rele
     peer.publish('{"sample":"after-invalid"}');
     await until(() => state.output.includes('after-invalid'));
     assert.ok(state.output.includes('Invalid JSON'));
-    assert.equal((await request(state.port)).statusCode, 501);
+    await assertDatabaseUnavailable(state.port);
     peer.socket.destroy();
     await until(() => peer.connects === 2 && peer.subscriptions.length === 2);
     peer.publish('{"sample":"after-reconnect"}');
