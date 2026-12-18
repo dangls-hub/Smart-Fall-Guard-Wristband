@@ -1,11 +1,36 @@
 // [SP1-BE-02, SP2-BE-02, SP3-BE-02] Phụ trách: Nguyễn Hữu Chính
-// Định nghĩa các REST API: GET /api/devices, GET /api/devices/:id/telemetry, GET /api/events, POST /api/events/:id/resolve, POST /api/devices/:id/command
+// REST API đọc thiết bị/sự kiện từ PostgreSQL. POST /api/devices/:id/command thuộc SP3-BE-02.
 const express = require('express');
-const { getDevices } = require('../controllers/deviceController');
-const { getEvents } = require('../controllers/eventController');
-const router = express.Router();
+const { createDeviceController } = require('../controllers/deviceController');
+const { createEventController } = require('../controllers/eventController');
+const { sendError } = require('../controllers/httpErrors');
 
-router.get('/devices', getDevices);
-router.get('/events', getEvents);
+function createApiRouter({ db, logger = console } = {}) {
+    const router = express.Router();
+    const devices = createDeviceController({ db, logger });
+    const events = createEventController({ db, logger });
 
-module.exports = router;
+    router.get('/devices', devices.listDevices);
+    router.get('/devices/:id/telemetry', devices.getTelemetry);
+    router.get('/events', events.listEvents);
+    router.post('/events/:id/resolve', events.resolveEvent);
+    return router;
+}
+
+// Mounted after the router: body-parser errors happen before routing and would
+// otherwise reach Express's default HTML handler.
+function apiErrorHandler(logger = console) {
+    return (error, req, res, next) => {
+        if (res.headersSent) return next(error);
+        if (error?.type === 'entity.parse.failed') {
+            return sendError(res, 400, 'INVALID_JSON', 'Body không phải JSON hợp lệ.');
+        }
+        if (error?.type === 'entity.too.large') {
+            return sendError(res, 413, 'PAYLOAD_TOO_LARGE', 'Body vượt quá giới hạn cho phép.');
+        }
+        logger.error('[API] Unhandled request error');
+        return sendError(res, 500, 'INTERNAL_ERROR', 'Lỗi nội bộ máy chủ.');
+    };
+}
+
+module.exports = { createApiRouter, apiErrorHandler };
