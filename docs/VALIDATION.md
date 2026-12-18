@@ -343,3 +343,23 @@ Giới hạn còn lại:
 - Volume PostgreSQL đã có dữ liệu cần chạy migration 001 thủ công ([DATABASE.md](DATABASE.md#migration-001--ingest-cảnh-báo-ngã)).
 
 Không tự đánh dấu nghiệm thu reviewer hoặc hoàn thành Spiral 2.
+
+## SP3-INF — migration và transaction helper của Nam — 18/12/2026
+
+Nhánh `feat/sp3-nam-event-storage` dựa trên `8e09b1c` của `feat/sp2-be01-socket-gateway` (Chính). Main tại thời điểm bắt đầu là `8fd602f`; nhánh Socket chưa merge. Tái sử dụng migration 001 và quy ước TIMESTAMP lưu UTC; không tạo schema định danh sự kiện thứ hai. Migration 002 bổ sung default UTC cho received_at của bản ghi mới và index telemetry phù hợp thứ tự truy vấn; kèm rollback không xóa dữ liệu.
+
+Helper có `transaction(callback)` pin một client, commit trước khi resolve, rollback/release khi lỗi, loại client nếu rollback thất bại, từ chối handle đã kết thúc. close chờ transaction đã nhận trước khi đóng pool. Ingest CTE hiện tại không thay đổi.
+
+Môi trường: Linux, Node.js 22.22.1, image PostgreSQL 17 Alpine trong container dùng một lần trên `127.0.0.1:55440`, server đặt `timezone=Asia/Ho_Chi_Minh`. Database thử `fallguard_storage_test`, `fallguard_api_nam`, `fallguard_alert_nam`; không dùng database hoặc credentials triển khai.
+
+Đã chạy:
+
+- `npm test` trong backend: **49/49 pass**, 0 fail/skip. Thêm test rollback thất bại vẫn giữ lỗi gốc và loại client, callback không hợp lệ, lỗi acquire connection và từ chối transaction sau close.
+- `npm run test:storage-postgres`: **7/7 pass** (test cha và 6 test con). Nâng cấp fixture schema cũ hai lần, giữ toàn bộ giá trị lịch sử và NULL cho trường mới; chống trùng cùng thiết bị, chấp nhận cùng event_id giữa hai thiết bị, nhiều ID NULL lịch sử; default received_at đúng UTC dù admin dùng giờ Việt Nam.
+- Test storage so sánh cột/default/index giữa schema mới và schema sau migration. Rollback 002 giữ dữ liệu, bỏ index telemetry và có thể áp dụng lại. So sánh catalog chuẩn hóa search_path để cách PostgreSQL hiển thị tên sequence không gây sai khác giả.
+- Test transaction với PostgreSQL thật xác nhận cùng backend PID, UTC, dữ liệu chưa thấy từ connection khác trước commit và thấy sau khi callback trả; rollback lỗi SQL/callback/deferred constraint ở COMMIT; SQL error bị callback nuốt cũng không báo commit thành công; transaction mới chạy được sau lỗi. Close trong callback đang chờ bên ngoài vẫn cho phép callback tiếp tục query/commit, nhưng chặn công việc mới.
+- `node --test backend/test/api.integration.js backend/test/postgres.integration.js`: **9/9 pass** trên schema mới.
+- `node --test backend/test/alert.integration.js`: **5/5 pass**, PostgreSQL thật, peer MQTT TCP và Socket.io thật. 30 lượt cảnh báo có mean 5 ms, p95 6,4 ms, max 43,2 ms trong môi trường thử này; không phải độ trễ phần cứng đầu-cuối.
+- `git diff --check`: đạt.
+
+Các schema storage test tự tạo được xóa khi kết thúc. Không chạy migration trên database triển khai, không chuyển đổi timestamp cũ, không chạy lại Mosquitto/TLS hoặc thử persistence qua restart. LWT, ingest sync và nghiệm thu offline vẫn là phần việc tiếp theo; chưa đánh dấu hoàn thành toàn bộ SP3-INF-01.
