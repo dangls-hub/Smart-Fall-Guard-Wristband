@@ -57,6 +57,14 @@ test('real PostgreSQL: devices, telemetry, events of the local day and resolve',
         }
     });
 
+    await t.test('every pooled connection uses UTC even with a non-UTC database default', async () => {
+        const connections = await Promise.all([1, 2].map(() => db.query(
+            "SELECT current_setting('TimeZone') AS zone, pg_backend_pid() AS pid, pg_sleep(0.05)",
+        )));
+        assert.equal(new Set(connections.map(result => result.rows[0].pid)).size, 2);
+        for (const result of connections) assert.equal(result.rows[0].zone, 'UTC');
+    });
+
     const utcNow = "(statement_timestamp() AT TIME ZONE 'UTC')";
     await db.query(`INSERT INTO devices (device_id, battery_level, status, last_seen) VALUES
         ($1, 87, 'ONLINE', ${utcNow}),

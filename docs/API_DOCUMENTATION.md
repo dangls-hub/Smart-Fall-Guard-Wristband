@@ -19,6 +19,8 @@ Backend tạo pool khi `.env` có đủ `DB_HOST`, `DB_PORT`, `POSTGRES_DB`, `PO
 
 Trạng thái ONLINE/OFFLINE chỉ đúng khi heartbeat (SP2-INF-02) đang ghi `last_seen`; bật `HEARTBEAT_ENABLED=true`.
 
+Helper đặt timezone UTC cho từng connection để các giá trị `TIMESTAMP DEFAULT CURRENT_TIMESTAMP` khớp quy ước UTC của API. Dữ liệu cũ và dữ liệu chèn bằng công cụ khác cần tuân theo [quy ước timezone](DATABASE.md#quy-ước-timezone-và-dữ-liệu-cũ); thay đổi cấu hình không tự chuyển đổi timestamp đã lưu.
+
 ## GET /api/devices
 
 Sắp xếp theo `device_id`. Không nhận query; tham số lạ bị bỏ qua.

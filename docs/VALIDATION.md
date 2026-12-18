@@ -266,3 +266,16 @@ Giới hạn còn lại:
 - Chưa có xác thực/phân quyền: giữ backend ở loopback.
 
 Không tự đánh dấu nghiệm thu reviewer hoặc hoàn thành Spiral 2.
+
+### Sửa lỗi review REST — 18/12/2026
+
+Base: `8a5a1f0` trên `feat/sp2-be02-rest-apis`. Sửa thứ tự shutdown để pool dùng chung chỉ đóng sau khi HTTP request đang chạy, MQTT và heartbeat kết thúc; giữ deadline tổng. Helper thêm startup option UTC cho mọi connection để giá trị mặc định trong cột TIMESTAMP không phụ thuộc timezone PostgreSQL.
+
+Môi trường kiểm thử: Linux, Node.js 22.22.1, PostgreSQL 17 Alpine trong container tạm trên loopback, cấu hình server `timezone=Asia/Ho_Chi_Minh`. Dùng hai database thử `fallguard_api_review` và `fallguard_heartbeat_review`, không dùng dữ liệu triển khai.
+
+- Trước sửa: test hồi quy shutdown nhận 503 thay vì 200. Test timezone trên hai connection của pool nhận `Asia/Ho_Chi_Minh` thay vì UTC; test sự kiện vừa tạo xuất hiện trong ngày hiện tại cũng thất bại.
+- Sau sửa: `npm test` đạt **33/33**, gồm test HTTP thật giữ truy vấn đầu của telemetry trong trạng thái chờ rồi gọi shutdown; request hoàn tất cả hai truy vấn, trả 200, sau đó pool đóng. Pool trong test này được giả lập để điều khiển thứ tự; MQTT dùng client thật với cổng loopback không có broker.
+- `node --test backend/test/api.integration.js backend/test/postgres.integration.js` đạt **9/9** trên PostgreSQL thật có timezone mặc định khác UTC. Hai connection đồng thời đều dùng UTC; sự kiện dùng DEFAULT CURRENT_TIMESTAMP trả timestamp đúng và nằm trong ngày hiện tại; các ca ranh giới ngày, resolve, query và lỗi kết nối vẫn đạt.
+- `node --test backend/test/heartbeat.integration.js` đạt **1/1**, chuyển OFFLINE sau **19,755 giây**, shutdown hoàn tất. Bài này dùng peer MQTT qua TCP và PostgreSQL thật, không kiểm chứng Mosquitto/TLS.
+
+Không chạy lại nghiệm thu Mosquitto. Không tự chuyển đổi timestamp cũ; quy trình phân loại dữ liệu theo timezone nguồn được bổ sung trong DATABASE.md. Không đổi schema, dependency hoặc hợp đồng API.

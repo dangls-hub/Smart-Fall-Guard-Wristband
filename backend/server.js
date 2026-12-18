@@ -36,7 +36,6 @@ function startServer({ env = process.env, logger = console, shutdownTimeoutMs = 
 
     async function stopHeartbeat() {
         await heartbeat?.stop();
-        await db?.close();
     }
 
     let server;
@@ -48,7 +47,7 @@ function startServer({ env = process.env, logger = console, shutdownTimeoutMs = 
         });
     } catch (error) {
         void mqttService.stop().catch(() => {});
-        void stopHeartbeat().catch(() => {});
+        void stopHeartbeat().finally(() => db?.close()).catch(() => {});
         throw error;
     }
     const sockets = new Set();
@@ -65,6 +64,8 @@ function startServer({ env = process.env, logger = console, shutdownTimeoutMs = 
             let timer;
             try {
                 await Promise.race([
+                    // Active REST handlers may still need a second query while HTTP drains.
+                    // Keep the shared pool open until all consumers have stopped.
                     Promise.all([
                         new Promise((resolve, reject) => server.close(error => {
                             if (error && error.code !== 'ERR_SERVER_NOT_RUNNING') reject(error);
@@ -72,7 +73,7 @@ function startServer({ env = process.env, logger = console, shutdownTimeoutMs = 
                         })),
                         mqttService.stop(),
                         stopHeartbeat(),
-                    ]),
+                    ]).then(() => db?.close()),
                     new Promise((_, reject) => {
                         timer = setTimeout(() => {
                             for (const socket of sockets) socket.destroy();

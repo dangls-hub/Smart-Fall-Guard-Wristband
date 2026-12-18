@@ -38,6 +38,14 @@ try {
 
 Helper lấy dependency `pg` từ package backend qua `createRequire`, vì `database/` nằm ngoài `backend/` và không có package riêng. Không cần thêm dependency hoặc lockfile tại gốc repo.
 
+### Quy ước timezone và dữ liệu cũ
+
+Mọi connection do helper tạo dùng startup option `-c timezone=UTC`, kể cả connection mới thay thế trong pool. Nhờ đó `DEFAULT CURRENT_TIMESTAMP` trong các cột `TIMESTAMP` nền lưu giờ UTC dù server/role đặt múi giờ khác. API diễn giải các giá trị đó là UTC và lọc ngày theo `Asia/Ho_Chi_Minh`.
+
+Thiết lập này chỉ áp dụng cho connection của helper; công cụ import hoặc writer khác cũng phải ghi UTC. Nó không chuyển đổi dữ liệu cũ. Trước khi sửa timestamp đã lưu, sao lưu và xác định timezone nguồn theo từng bảng/nhóm bản ghi. Chỉ chuyển giờ địa phương sang UTC cho nhóm có bằng chứng đã ghi giờ địa phương; không dịch các heartbeat vốn đã lưu UTC. Dữ liệu trộn nhiều timezone cần phân loại trước khi migration.
+
+Khi backend shutdown, HTTP ngừng nhận request mới, MQTT và heartbeat dừng; pool chỉ đóng sau khi HTTP request đang chạy hoàn tất. Deadline shutdown vẫn giới hạn tổng thời gian chờ.
+
 API hiện vẫn là khung 501; server chưa tạo helper hoặc lưu dữ liệu MQTT. Helper chưa cung cấp transaction trên một client cố định. Khi triển khai ingest/ACK, cần thêm transaction đúng cách; không chạy `BEGIN`/`COMMIT` bằng các lần `db.query` độc lập qua pool.
 
 ## Schema và dữ liệu hiện có
