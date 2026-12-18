@@ -222,3 +222,47 @@ Môi trường: Linux, Node.js **22.22.1**, PostgreSQL image `postgres:17-alpine
 Sandbox ban đầu chặn stream của Node test runner; các kết quả test ở trên được chạy ngoài sandbox theo phê duyệt. Các test PostgreSQL chỉ đọc/truy vấn biểu thức, không sửa schema hoặc dữ liệu bền vững, không restart service.
 
 Giới hạn: chưa thử init schema trên volume mới hoặc giữ dữ liệu qua restart; chưa thử ngắt kết nối sau khi session PostgreSQL đã thiết lập, lỗi idle hoặc timeout khi server không phản hồi. Chưa có transaction API, MQTT ingest, ACK/dedup, TLS hoặc heartbeat. Không đánh dấu toàn bộ Spiral 1 hoàn thành hay nghiệm thu thay reviewer. Hướng dẫn và hợp đồng helper tại [DATABASE.md](DATABASE.md).
+
+
+## SP2-BE-02 — 18/12/2026
+
+Base: `7a8b8f7` (`origin/main`, đã gồm PostgreSQL helper, MQTT TLS và heartbeat của Nam). Nhánh `feat/sp2-be02-rest-apis`. Working tree ban đầu sạch.
+
+Đã triển khai bốn endpoint đọc/ghi PostgreSQL thật: `GET /api/devices`, `GET /api/devices/:id/telemetry`, `GET /api/events`, `POST /api/events/:id/resolve`. Router thành factory `createApiRouter({ db })`. `server.js` tạo **một pool dùng chung** cho REST và heartbeat khi có đủ cấu hình DB, gắn error handler JSON cho `/api`. Lỗi CSDL được phân loại 503/500 với message cố định. Không đổi schema, helper, heartbeat, dependencies hoặc lockfile. Hợp đồng chi tiết tại [API_DOCUMENTATION.md](API_DOCUMENTATION.md).
+
+Môi trường: Windows 11, Node.js **22.23.4**. PostgreSQL thật dùng container tạm `postgres:17-alpine` (cùng image Compose) trên `127.0.0.1:55432`, timezone server UTC, nạp `database/schema.sql`. Database thử: `fallguard_api_test_sp2be02` và `fallguard_heartbeat_sp2be02`. Mật khẩu ngẫu nhiên, không ghi vào repo. Container được xóa sau khi chạy.
+
+Đã chạy thực tế:
+
+- `npm test`: **32/32 pass**, 0 fail/skip. Trong đó 13 test `api.test.js` qua HTTP thật với CSDL giả lập:
+  - dữ liệu/tham số SQL của 4 endpoint;
+  - 400 cho `device_id`, `id`, `date` sai, kèm kiểm tra không truy vấn CSDL;
+  - 404 thiết bị/sự kiện không tồn tại;
+  - resolve idempotent;
+  - JSON body lỗi → 400 JSON;
+  - thiếu cấu hình → 503;
+  - mất kết nối/timeout → 503, lỗi SQL khác → 500;
+  - response và log không lộ SQL/giá trị;
+  - ngày mặc định theo giờ Việt Nam.
+- `server.test.js` dùng peer TCP luôn ngắt kết nối thay cho PostgreSQL. Liveness `/api/devices` đổi kỳ vọng từ 501 sang 503 `DATABASE_UNAVAILABLE`. Các kiểm tra lifecycle, CORS, reconnect và shutdown giữ nguyên.
+- `npm run test:api-postgres` trên PostgreSQL thật: **5/5 pass**.
+  - Thiết bị ONLINE có `last_seen` cũ hơn 60 giây trả OFFLINE.
+  - Telemetry trả đúng 50/55 mẫu mới nhất, theo thứ tự cũ → mới, thời gian UTC.
+  - Ranh giới ngày `Asia/Ho_Chi_Minh`: 16:59:59.999Z thuộc hôm trước, 17:00:00Z thuộc hôm sau.
+  - Sự kiện tạo bằng `DEFAULT CURRENT_TIMESTAMP` xuất hiện trong danh sách hôm nay.
+  - Resolve đổi `is_resolved` trong CSDL một lần, lần hai `already_resolved: true`.
+  - Dữ liệu thử được xóa hết (kiểm tra còn 0 dòng).
+- Mutation: tạm đổi múi giờ ngày sang `UTC` làm test tích hợp thất bại 3/5 như dự kiến; đã khôi phục.
+- `node --test test/heartbeat.integration.js` qua `server.js` đã sửa (pool dùng chung): **1/1 pass**, OFFLINE sau 19,838 giây.
+- Smoke `node server.js` với PostgreSQL thật và `curl.exe`: 200 cho devices/telemetry/events, 404 `DEVICE_NOT_FOUND`/`EVENT_NOT_FOUND`, 400 `INVALID_DATE`.
+
+`test/mosquitto.integration.js` đổi kỳ vọng liveness 501 → 200 hoặc 503, **chưa chạy lại** vì bài này dừng/khởi động lại broker. Log ngày 28/10 trong `docs/evidence/` giữ nguyên là hành vi lịch sử.
+
+Giới hạn còn lại:
+
+- Chưa có ingest telemetry/alert MQTT → CSDL, nên dữ liệu thật chỉ có từ heartbeat (`devices`).
+- `battery_level` đang là mặc định 100 của schema, chưa phải số đo.
+- Chưa có `event_id`/`occurred_at`/`resolved_at` và index telemetry; cần migration phối hợp Nam.
+- Chưa có xác thực/phân quyền: giữ backend ở loopback.
+
+Không tự đánh dấu nghiệm thu reviewer hoặc hoàn thành Spiral 2.
