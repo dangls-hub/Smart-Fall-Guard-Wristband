@@ -17,6 +17,10 @@ Docker Engine chưa chạy nên chưa khởi động Mosquitto/PostgreSQL, chưa
 
 Chưa có phép đo phần cứng, pin, độ chính xác hoặc độ trễ đầu-cuối. Việc kiểm tra cấu hình và backend khung không thay thế nghiệm thu các chức năng đó.
 
+## SP1-HW-01 và SP1-HW-02 — 18/12/2026
+
+Xem [biên bản kiểm tra phần cứng](hardware/SP1_HARDWARE_VALIDATION.md) để đối chiếu bản sơ đồ, kết quả build và các ca chờ bo thật.
+
 ## SP1-BE-01 — 28/10/2026
 
 SHA trước khi sửa: `5c1b1dffde00998a00c061d67bb2f9ca0bd71fe4`. Working tree ban đầu sạch; triển khai trên `feat/backend-server`. Các file ZIP/diff bàn giao được giữ ngoài checkout, không đưa vào commit. Checkout thực tế nằm trong thư mục con `Smart-Fall-Guard-Wristband` của workspace.

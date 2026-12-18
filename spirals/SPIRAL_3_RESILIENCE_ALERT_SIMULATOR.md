@@ -35,7 +35,7 @@
     1. Mount SPIFFS mà không tự format khi mount lỗi; báo lỗi và có quy trình khôi phục để tránh tự xóa hàng đợi.
     2. Tạo event_id và ghi sự kiện vào hàng đợi bền vững trước lần gửi đầu tiên, kể cả khi online; giới hạn queue và ghi atomic.
     3. Reconnect không chặn vòng cảm biến; gửi từng sự kiện qua sync với cùng event_id, chỉ dọn sự kiện sau event_ack=STORED từ backend sau commit; mất ACK thì retry.
-  * **File bàn giao:** `firmware/spiffs_buffer.h`, `firmware/spiffs_buffer.cpp`.
+  * **File bàn giao:** `firmware/SmartFallGuard/spiffs_buffer.h`, `firmware/SmartFallGuard/spiffs_buffer.cpp`.
   * **Thời gian:** 15/11/2026 – 17/11/2026 (12 giờ làm việc).
 
 * **Task ID: SP3-HW-02**
@@ -45,7 +45,7 @@
     2. Xử lý lệnh `CANCEL_ALARM`: Ngắt ngay lập tức còi Buzzer và tắt đèn LED đỏ.
     3. Xử lý lệnh `FIND_DEVICE`: Kích hoạt còi kêu bíp bíp 3 lần và nháy đèn xanh để người thân tìm thấy vị trí vòng tay trong phòng.
     4. Xử lý lệnh `CONFIG_THRESHOLD`: Cho phép cập nhật giá trị ngưỡng va chạm (ví dụ: thay đổi từ $2.8g$ sang $3.0g$) mà không cần nạp lại code.
-  * **File bàn giao:** `firmware/SmartFallGuard.ino`.
+  * **File bàn giao:** `firmware/SmartFallGuard/SmartFallGuard.ino`.
   * **Thời gian:** 18/11/2026 – 20/11/2026 (12 giờ làm việc).
 
 ---

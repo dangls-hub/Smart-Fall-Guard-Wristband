@@ -56,13 +56,13 @@ Kiểm tra khả năng phân biệt và chống báo giả của thuật toán:
        * Chế độ tiết kiệm điện: đo với firmware thật, xác minh lấy mẫu 50 Hz vẫn đạt; không lấy dòng deep sleep làm dòng trung bình.
     2. Tính toán lý thuyết và chạy thử nghiệm xả pin thực tế liên tục trong 24h để lập biểu đồ phần trăm pin theo thời gian.
     3. Tinh chỉnh ngưỡng va chạm và thời gian lọc trôi gyro nếu phát hiện báo giả trong 25 ca thử nghiệm sinh hoạt.
-  * **File bàn giao:** `docs/BATTERY_BENCHMARK_REPORT.md`, `firmware/SmartFallGuard.ino` (Bản Release v1.0).
+  * **File bàn giao:** `docs/BATTERY_BENCHMARK_REPORT.md`, `firmware/SmartFallGuard/SmartFallGuard.ino` (Bản Release v1.0).
   * **Thời gian:** 22/11/2026 – 25/11/2026 (16 giờ làm việc).
 
 * **Task ID: SP4-HW-02**
   * **Nhiệm vụ:** Viết nội dung Chương 1 và Chương 3 trong Báo cáo BTL.
   * **Các bước thực hiện:**
-    1. Soạn thảo Chương 1: Giới thiệu đề tài, khảo sát nhu cầu, phân tích ưu nhược điểm phần cứng ESP32 và cảm biến MPU6050.
+    1. Soạn thảo Chương 1: Giới thiệu đề tài, khảo sát nhu cầu, phân tích ưu nhược điểm phần cứng Wemos D1 mini ESP8266 và cảm biến MPU6050.
     2. Soạn thảo Chương 3: Sơ đồ nguyên lý chi tiết, giải thuật toán nhận diện ngã 4 giai đoạn, lưu đồ thuật toán và cơ chế lưu trữ SPIFFS.
   * **File bàn giao:** Chương 1 & Chương 3 trong file Báo cáo Word.
   * **Thời gian:** 26/11/2026 – 28/11/2026 (12 giờ làm việc).

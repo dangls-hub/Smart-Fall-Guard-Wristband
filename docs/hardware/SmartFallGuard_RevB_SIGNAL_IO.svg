@@ -1,0 +1,233 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1150" height="760" viewBox="0 0 1150 760">
+  <title>SmartFallGuard_SIGNAL_IO_RevB</title>
+  <rect width="1150" height="760" fill="#fff" />
+  <rect x="10" y="10" width="1130" height="740" stroke="#526478" stroke-width="1" fill="none" />
+  <text x="40" y="45" fill="#17365D" font-family="Arial" font-size="18pt" text-anchor="start">SMART FALL-GUARD - SENSOR AND IO</text>
+  <text x="40" y="70" fill="#17365D" font-family="Arial" font-size="10pt" text-anchor="start">ESP8266 Wemos D1 Mini + MPU6050 | 3.3 V logic | Rev B | SP1-HW-01</text>
+  <g>
+    <text x="100" y="160" fill="#17365D" font-family="Arial" font-size="9pt" text-anchor="start">WEMOS D1 MINI</text>
+    <text x="80" y="125" fill="#17365D" font-family="Arial" font-size="10pt" text-anchor="start">U1</text>
+    <rect x="80" y="140" width="200" height="265" stroke="#8B2323" stroke-width="1" fill="none" />
+    <path d="M 60 175 L 80 175" stroke="#8B2323" fill="none" />
+    <text x="85" y="178" fill="#8B2323" font-family="Verdana" font-size="8pt" text-anchor="start">5V IN (VBAT)</text>
+    <path d="M 60 210 L 80 210" stroke="#8B2323" fill="none" />
+    <text x="85" y="213" fill="#8B2323" font-family="Verdana" font-size="8pt" text-anchor="start">3V3 OUT</text>
+    <path d="M 60 245 L 80 245" stroke="#8B2323" fill="none" />
+    <text x="85" y="248" fill="#8B2323" font-family="Verdana" font-size="8pt" text-anchor="start">GND</text>
+    <path d="M 60 310 L 80 310" stroke="#8B2323" fill="none" />
+    <text x="85" y="313" fill="#8B2323" font-family="Verdana" font-size="8pt" text-anchor="start">A0 (ADC)</text>
+    <path d="M 300 180 L 280 180" stroke="#8B2323" fill="none" />
+    <text x="275" y="183" fill="#8B2323" font-family="Verdana" font-size="8pt" text-anchor="end">D2 (GPIO4) / SDA</text>
+    <path d="M 300 210 L 280 210" stroke="#8B2323" fill="none" />
+    <text x="275" y="213" fill="#8B2323" font-family="Verdana" font-size="8pt" text-anchor="end">D1 (GPIO5) / SCL</text>
+    <path d="M 300 260 L 280 260" stroke="#8B2323" fill="none" />
+    <text x="275" y="263" fill="#8B2323" font-family="Verdana" font-size="8pt" text-anchor="end">D6 (GPIO12)</text>
+    <path d="M 300 300 L 280 300" stroke="#8B2323" fill="none" />
+    <text x="275" y="303" fill="#8B2323" font-family="Verdana" font-size="8pt" text-anchor="end">D7 (GPIO13)</text>
+    <path d="M 300 340 L 280 340" stroke="#8B2323" fill="none" />
+    <text x="275" y="343" fill="#8B2323" font-family="Verdana" font-size="8pt" text-anchor="end">D5 (GPIO14)</text>
+    <text x="95" y="385" fill="#17365D" font-family="Arial" font-size="9pt" text-anchor="start">POWER: VBAT_5V -&gt; ONBOARD 3V3</text>
+  </g>
+  <polyline points="60 175 35 175" stroke="#008800" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="38" y="170" fill="#008800" font-family="Arial" font-size="8pt" text-anchor="start">VBAT_5V</text>
+  <polyline points="60 210 35 210" stroke="#008800" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="38" y="205" fill="#008800" font-family="Arial" font-size="8pt" text-anchor="start">+3V3</text>
+  <polyline points="60 245 35 245 35 270" stroke="#008800" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="38" y="265" fill="#008800" font-family="Arial" font-size="8pt" text-anchor="start">GND</text>
+  <polyline points="35 270 35 280" stroke="#008800" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+  <polyline points="25 280 45 280" stroke="#008800" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+  <polyline points="29 284 41 284" stroke="#008800" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+  <polyline points="33 288 37 288" stroke="#008800" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+  <polyline points="60 310 35 310" stroke="#008800" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="38" y="305" fill="#008800" font-family="Arial" font-size="8pt" text-anchor="start">VBAT_ADC</text>
+  <g>
+    <text x="610" y="325" fill="#17365D" font-family="Arial" font-size="9pt" text-anchor="start">MPU6050 BREAKOUT</text>
+    <text x="600" y="125" fill="#17365D" font-family="Arial" font-size="10pt" text-anchor="start">U2</text>
+    <rect x="600" y="140" width="180" height="210" stroke="#8B2323" stroke-width="1" fill="none" />
+    <path d="M 690 120 L 690 140" stroke="#8B2323" fill="none" />
+    <text x="697" y="152" fill="#8B2323" font-family="Verdana" font-size="8pt" text-anchor="start">VCC 3V3</text>
+    <path d="M 690 370 L 690 350" stroke="#8B2323" fill="none" />
+    <text x="697" y="345" fill="#8B2323" font-family="Verdana" font-size="8pt" text-anchor="start">GND</text>
+    <path d="M 580 180 L 600 180" stroke="#8B2323" fill="none" />
+    <text x="605" y="183" fill="#8B2323" font-family="Verdana" font-size="8pt" text-anchor="start">SDA</text>
+    <path d="M 580 210 L 600 210" stroke="#8B2323" fill="none" />
+    <text x="605" y="213" fill="#8B2323" font-family="Verdana" font-size="8pt" text-anchor="start">SCL</text>
+    <path d="M 800 180 L 780 180" stroke="#8B2323" fill="none" />
+    <text x="775" y="183" fill="#8B2323" font-family="Verdana" font-size="8pt" text-anchor="end">AD0</text>
+    <path d="M 800 220 L 780 220" stroke="#8B2323" fill="none" />
+    <text x="775" y="223" fill="#8B2323" font-family="Verdana" font-size="8pt" text-anchor="end">INT</text>
+    <path d="M 800 260 L 780 260" stroke="#8B2323" fill="none" />
+    <text x="775" y="263" fill="#8B2323" font-family="Verdana" font-size="8pt" text-anchor="end">XDA</text>
+    <path d="M 800 300 L 780 300" stroke="#8B2323" fill="none" />
+    <text x="775" y="303" fill="#8B2323" font-family="Verdana" font-size="8pt" text-anchor="end">XCL</text>
+  </g>
+  <polyline points="300 180 440 180 580 180" stroke="#008800" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+  <polyline points="300 210 510 210 580 210" stroke="#008800" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+  <polyline points="690 120 690 105" stroke="#008800" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="693" y="100" fill="#008800" font-family="Arial" font-size="8pt" text-anchor="start">+3V3</text>
+  <polyline points="690 370 690 400 850 400 850 180 800 180" stroke="#008800" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="693" y="395" fill="#008800" font-family="Arial" font-size="8pt" text-anchor="start">GND</text>
+  <polyline points="690 400 690 410" stroke="#008800" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+  <polyline points="680 410 700 410" stroke="#008800" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+  <polyline points="684 414 696 414" stroke="#008800" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+  <polyline points="688 418 692 418" stroke="#008800" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M796,216 L804,224 M804,216 L796,224" stroke="#CC0000" fill="none" />
+  <path d="M796,256 L804,264 M804,256 L796,264" stroke="#CC0000" fill="none" />
+  <path d="M796,296 L804,304 M804,296 L796,304" stroke="#CC0000" fill="none" />
+  <g>
+    <text x="455" y="145" fill="#17365D" font-family="Arial" font-size="9pt" text-anchor="start">4.7k opt.</text>
+    <text x="455" y="130" fill="#17365D" font-family="Arial" font-size="10pt" text-anchor="start">R4</text>
+    <path d="M 440 105 L 440 125" stroke="#8B2323" fill="none" />
+    <path d="M 440 165 L 440 145" stroke="#8B2323" fill="none" />
+    <rect x="435" y="125" width="10" height="20" stroke="#8B2323" stroke-width="1" fill="none" />
+  </g>
+  <polyline points="440 165 440 180" stroke="#008800" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+  <circle cx="440" cy="180" r="2.5" fill="#008800" />
+  <text x="443" y="100" fill="#008800" font-family="Arial" font-size="8pt" text-anchor="start">+3V3</text>
+  <g>
+    <text x="525" y="275" fill="#17365D" font-family="Arial" font-size="9pt" text-anchor="start">4.7k opt.</text>
+    <text x="525" y="255" fill="#17365D" font-family="Arial" font-size="10pt" text-anchor="start">R5</text>
+    <path d="M 510 230 L 510 250" stroke="#8B2323" fill="none" />
+    <path d="M 510 290 L 510 270" stroke="#8B2323" fill="none" />
+    <rect x="505" y="250" width="10" height="20" stroke="#8B2323" stroke-width="1" fill="none" />
+  </g>
+  <polyline points="510 230 510 210" stroke="#008800" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+  <circle cx="510" cy="210" r="2.5" fill="#008800" />
+  <text x="513" y="285" fill="#008800" font-family="Arial" font-size="8pt" text-anchor="start">+3V3</text>
+  <text x="400" y="420" fill="#17365D" font-family="Arial" font-size="9pt" text-anchor="start">Fit R4/R5 only if module has no I2C pull-ups.</text>
+  <polyline points="300 260 350 260" stroke="#008800" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="353" y="255" fill="#008800" font-family="Arial" font-size="8pt" text-anchor="start">CANCEL</text>
+  <polyline points="300 300 350 300" stroke="#008800" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="353" y="295" fill="#008800" font-family="Arial" font-size="8pt" text-anchor="start">LED_CTRL</text>
+  <polyline points="300 340 350 340" stroke="#008800" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="353" y="335" fill="#008800" font-family="Arial" font-size="8pt" text-anchor="start">BUZZER_CTRL</text>
+  <g>
+    <text x="460" y="363" fill="#17365D" font-family="Arial" font-size="9pt" text-anchor="start">100k</text>
+    <text x="460" y="349" fill="#17365D" font-family="Arial" font-size="10pt" text-anchor="start">R6</text>
+    <path d="M 430 385 L 450 385" stroke="#8B2323" fill="none" />
+    <path d="M 490 385 L 470 385" stroke="#8B2323" fill="none" />
+    <rect x="450" y="380" width="20" height="10" stroke="#8B2323" stroke-width="1" fill="none" />
+  </g>
+  <polyline points="430 385 400 385" stroke="#008800" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="375" y="380" fill="#008800" font-family="Arial" font-size="8pt" text-anchor="start">BAT+</text>
+  <polyline points="490 385 520 385" stroke="#008800" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="523" y="380" fill="#008800" font-family="Arial" font-size="8pt" text-anchor="start">VBAT_ADC</text>
+  <g>
+    <text x="995" y="295" fill="#17365D" font-family="Arial" font-size="9pt" text-anchor="start">100nF</text>
+    <text x="995" y="275" fill="#17365D" font-family="Arial" font-size="10pt" text-anchor="start">C1</text>
+    <path d="M 970 250 L 970 275" stroke="#8B2323" fill="none" />
+    <path d="M 970 310 L 970 285" stroke="#8B2323" fill="none" />
+    <polyline points="958 275 982 275" stroke="#8B2323" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+    <polyline points="958 285 982 285" stroke="#8B2323" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+  </g>
+  <text x="973" y="245" fill="#008800" font-family="Arial" font-size="8pt" text-anchor="start">+3V3</text>
+  <text x="973" y="305" fill="#008800" font-family="Arial" font-size="8pt" text-anchor="start">GND</text>
+  <polyline points="970 310 970 320" stroke="#008800" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+  <polyline points="960 320 980 320" stroke="#008800" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+  <polyline points="964 324 976 324" stroke="#008800" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+  <polyline points="968 328 972 328" stroke="#008800" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="890" y="350" fill="#17365D" font-family="Arial" font-size="9pt" text-anchor="start">C1 close to IMU VCC/GND</text>
+  <text x="890" y="375" fill="#17365D" font-family="Arial" font-size="9pt" text-anchor="start">AD0 = GND: I2C address 0x68</text>
+  <text x="70" y="465" fill="#17365D" font-family="Arial" font-size="12pt" text-anchor="start">CANCEL BUTTON</text>
+  <g>
+    <text x="150" y="508" fill="#17365D" font-family="Arial" font-size="9pt" text-anchor="start">Momentary NO</text>
+    <text x="150" y="494" fill="#17365D" font-family="Arial" font-size="10pt" text-anchor="start">SW1</text>
+    <path d="M 120 530 L 140 530" stroke="#8B2323" fill="none" />
+    <path d="M 180 530 L 160 530" stroke="#8B2323" fill="none" />
+    <polyline points="140 530 158 518" stroke="#8B2323" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+    <polyline points="160 530 168 530" stroke="#8B2323" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+    <polyline points="145 510 155 510" stroke="#8B2323" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+  </g>
+  <polyline points="120 530 85 530" stroke="#008800" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="88" y="525" fill="#008800" font-family="Arial" font-size="8pt" text-anchor="start">CANCEL</text>
+  <polyline points="180 530 240 530 240 600" stroke="#008800" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="243" y="595" fill="#008800" font-family="Arial" font-size="8pt" text-anchor="start">GND</text>
+  <polyline points="240 600 240 610" stroke="#008800" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+  <polyline points="230 610 250 610" stroke="#008800" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+  <polyline points="234 614 246 614" stroke="#008800" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+  <polyline points="238 618 242 618" stroke="#008800" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="70" y="645" fill="#17365D" font-family="Arial" font-size="10pt" text-anchor="start">D6 (GPIO12): INPUT_PULLUP</text>
+  <text x="70" y="665" fill="#17365D" font-family="Arial" font-size="9pt" text-anchor="start">Debounce in firmware.</text>
+  <text x="380" y="465" fill="#17365D" font-family="Arial" font-size="12pt" text-anchor="start">STATUS LED</text>
+  <g>
+    <text x="450" y="508" fill="#17365D" font-family="Arial" font-size="9pt" text-anchor="start">330 ohm</text>
+    <text x="450" y="494" fill="#17365D" font-family="Arial" font-size="10pt" text-anchor="start">R3</text>
+    <path d="M 420 530 L 440 530" stroke="#8B2323" fill="none" />
+    <path d="M 480 530 L 460 530" stroke="#8B2323" fill="none" />
+    <rect x="440" y="525" width="20" height="10" stroke="#8B2323" stroke-width="1" fill="none" />
+  </g>
+  <polyline points="420 530 385 530" stroke="#008800" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="365" y="515" fill="#008800" font-family="Arial" font-size="8pt" text-anchor="start">LED_CTRL</text>
+  <g>
+    <text x="580" y="515" fill="#17365D" font-family="Arial" font-size="9pt" text-anchor="start">Red LED</text>
+    <text x="580" y="500" fill="#17365D" font-family="Arial" font-size="10pt" text-anchor="start">D1</text>
+    <path d="M 520 530 L 540 530" stroke="#8B2323" fill="none" />
+    <path d="M 580 530 L 560 530" stroke="#8B2323" fill="none" />
+    <polyline points="540 520 540 540 558 530 540 520" stroke="#8B2323" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+    <polyline points="560 518 560 542" stroke="#8B2323" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+    <polyline points="545 515 558 502 552 504 558 502 556 508" stroke="#8B2323" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+    <polyline points="558 517 571 504 565 506 571 504 569 510" stroke="#8B2323" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+  </g>
+  <polyline points="480 530 520 530" stroke="#008800" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+  <polyline points="580 530 630 530 630 600" stroke="#008800" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="633" y="595" fill="#008800" font-family="Arial" font-size="8pt" text-anchor="start">GND</text>
+  <polyline points="630 600 630 610" stroke="#008800" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+  <polyline points="620 610 640 610" stroke="#008800" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+  <polyline points="624 614 636 614" stroke="#008800" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+  <polyline points="628 618 632 618" stroke="#008800" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="380" y="645" fill="#17365D" font-family="Arial" font-size="9pt" text-anchor="start">D7 (GPIO13) -&gt; R3 -&gt; Anode; cathode to GND.</text>
+  <text x="770" y="465" fill="#17365D" font-family="Arial" font-size="12pt" text-anchor="start">BUZZER DRIVER</text>
+  <g>
+    <text x="960" y="475" fill="#17365D" font-family="Arial" font-size="9pt" text-anchor="start">Piezo 3.3V &lt;=20mA</text>
+    <text x="960" y="455" fill="#17365D" font-family="Arial" font-size="10pt" text-anchor="start">BZ1</text>
+    <path d="M 930 440 L 930 455" stroke="#8B2323" fill="none" />
+    <path d="M 930 500 L 930 485" stroke="#8B2323" fill="none" />
+    <ellipse cx="930" cy="470" rx="15" ry="15" stroke="#8B2323" stroke-width="1" fill="none" />
+    <polyline points="920 458 920 482" stroke="#8B2323" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+    <polyline points="920 458 938 452 938 488 920 482" stroke="#8B2323" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+    <text x="940" y="443" fill="#17365D" font-family="Arial" font-size="9pt" text-anchor="start">+</text>
+  </g>
+  <text x="933" y="415" fill="#008800" font-family="Arial" font-size="8pt" text-anchor="start">+3V3</text>
+  <g>
+    <text x="960" y="585" fill="#17365D" font-family="Arial" font-size="9pt" text-anchor="start">2N3904</text>
+    <text x="960" y="565" fill="#17365D" font-family="Arial" font-size="10pt" text-anchor="start">Q1</text>
+    <path d="M 890 570 L 910 570" stroke="#8B2323" fill="none" />
+    <path d="M 930 530 L 930 550" stroke="#8B2323" fill="none" />
+    <path d="M 930 610 L 930 590" stroke="#8B2323" fill="none" />
+    <polyline points="910 555 910 585" stroke="#8B2323" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+    <polyline points="910 563 930 550" stroke="#8B2323" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+    <polyline points="910 577 930 590" stroke="#8B2323" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+    <polyline points="919 579 927 588 918 585 919 579" stroke="#8B2323" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+  </g>
+  <polyline points="930 500 930 530" stroke="#008800" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+  <g>
+    <text x="810" y="548" fill="#17365D" font-family="Arial" font-size="9pt" text-anchor="start">1k</text>
+    <text x="810" y="534" fill="#17365D" font-family="Arial" font-size="10pt" text-anchor="start">R1</text>
+    <path d="M 780 570 L 800 570" stroke="#8B2323" fill="none" />
+    <path d="M 840 570 L 820 570" stroke="#8B2323" fill="none" />
+    <rect x="800" y="565" width="20" height="10" stroke="#8B2323" stroke-width="1" fill="none" />
+  </g>
+  <polyline points="750 570 780 570" stroke="#008800" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="680" y="565" fill="#008800" font-family="Arial" font-size="8pt" text-anchor="start">BUZZER_CTRL</text>
+  <polyline points="840 570 870 570 890 570" stroke="#008800" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+  <g>
+    <text x="885" y="640" fill="#17365D" font-family="Arial" font-size="9pt" text-anchor="start">10k</text>
+    <text x="885" y="625" fill="#17365D" font-family="Arial" font-size="10pt" text-anchor="start">R2</text>
+    <path d="M 870 600 L 870 620" stroke="#8B2323" fill="none" />
+    <path d="M 870 660 L 870 640" stroke="#8B2323" fill="none" />
+    <rect x="865" y="620" width="10" height="20" stroke="#8B2323" stroke-width="1" fill="none" />
+  </g>
+  <polyline points="870 570 870 600" stroke="#008800" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+  <circle cx="870" cy="570" r="2.5" fill="#008800" />
+  <polyline points="870 660 930 660 930 610" stroke="#008800" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="933" y="655" fill="#008800" font-family="Arial" font-size="8pt" text-anchor="start">GND</text>
+  <polyline points="930 660 930 670" stroke="#008800" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+  <polyline points="920 670 940 670" stroke="#008800" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+  <polyline points="924 674 936 674" stroke="#008800" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+  <polyline points="928 678 932 678" stroke="#008800" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="760" y="705" fill="#17365D" font-family="Arial" font-size="9pt" text-anchor="start">D5 (GPIO14) PWM; R2 keeps Q1 off at boot.</text>
+  <text x="40" y="725" fill="#17365D" font-family="Arial" font-size="9pt" text-anchor="start">NOTES: Verify the actual board A0 divider and full charge voltage before populating R6 or connecting BAT+.</text>
+  <text x="40" y="742" fill="#17365D" font-family="Arial" font-size="9pt" text-anchor="start">Power path and USB isolation are defined on the POWER sheet; footprints remain unassigned.</text>
+  <polyline points="930 420 930 440" stroke="#008800" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+</svg>

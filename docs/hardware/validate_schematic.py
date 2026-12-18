@@ -68,7 +68,9 @@ for name, point in pins.items():
 
 expected = {
     '+3V3': {'U4.3V3', 'U1.3V3', 'U2.1', 'R4.1', 'R5.2', 'C1.1', 'BZ1.+'},
-    'GND': {'J1.GND', 'U3.GND', 'BT1.-', 'U4.GND', 'U1.GND', 'U2.2', 'U2.7', 'C1.2', 'SW1.2', 'D1.K', 'Q1.E', 'R2.2'},
+    'GND': {'U3.OUT-', 'U4.GND', 'U1.GND', 'U2.2', 'U2.7', 'C1.2', 'SW1.2', 'D1.K', 'Q1.E', 'R2.2'},
+    'CHG_IN-': {'J1.GND', 'U3.IN-'},
+    'BAT-': {'BT1.-', 'U3.B-'},
     'USB5V': {'J1.VBUS', 'U3.IN+'},
     'BAT+': {'U3.B+', 'BT1.+', 'R6.1'},
     'TP4056_OUT': {'U3.OUT+', 'SW2.1'},

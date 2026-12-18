@@ -2,21 +2,22 @@
 
 Bản đang dùng trong repo là **Rev B cho ESP8266**, cập nhật tại commit `9b75346`. Bo điều khiển là Wemos D1 mini, cảm biến MPU6050; nguồn pin dự kiến gồm Li-Po 1S 300 mAh và TP4056 có bảo vệ. Chạy thử bằng USB trước khi lắp nguồn pin.
 
-Hai chương trình thử I²C/I/O và Wi-Fi đã có mã. Chương trình chính và thuật toán phát hiện ngã chưa hoàn thiện; chưa có kết quả nạp bo, đo pin hoặc thử toàn hệ thống.
+Hai chương trình thử I²C/I/O và Wi-Fi đã build cho ESP8266. Bản firmware Spiral 2 đã có sketch đo nhịp đọc MPU6050. Xem [biên bản phần cứng](SP1_HARDWARE_VALIDATION.md) để đối chiếu kết quả và các ca chờ bo.
 
 ## Tệp sử dụng
 
 | Tệp | Nội dung |
 |---|---|
 | [SmartFallGuard_RevB.json](SmartFallGuard_RevB.json) | Nguồn EasyEDA, gồm hai trang `POWER` và `SIGNAL/IO` |
-| [SmartFallGuard_RevB.svg](SmartFallGuard_RevB.svg) | Bản vẽ dùng để xuất PDF/PNG; hiện chỉ thể hiện trang nguồn |
+| [SmartFallGuard_RevB.svg](SmartFallGuard_RevB.svg) | Trang nguồn dạng vector |
+| [SmartFallGuard_RevB_SIGNAL_IO.svg](SmartFallGuard_RevB_SIGNAL_IO.svg) | Trang tín hiệu/I/O dạng vector |
 | [hardware_schematic.pdf](../hardware_schematic.pdf) | Bản xuất để xem hoặc in |
 | [hardware_schematic.png](../hardware_schematic.png) | Bản xuất dạng ảnh |
 | [validate_schematic.py](validate_schematic.py) | Kiểm tra kết nối trong JSON |
 | [HARDWARE_BOM.md](../HARDWARE_BOM.md) | Linh kiện và phương án nguồn |
 | [Hướng dẫn thử firmware](../../firmware/README.md) | Chọn bo, nạp từng chương trình thử và ghi kết quả |
 
-PDF/PNG hiện chỉ trình bày trang nguồn. Dùng bảng chân dưới đây và trang `SIGNAL/IO` trong JSON để đấu cảm biến, nút, đèn và còi. Không nhập PNG thay cho nguồn schematic.
+PDF có hai trang nguồn và tín hiệu/I/O. PNG trình bày hai trang theo thứ tự từ trên xuống. Dùng JSON khi cần sửa mạch trên EasyEDA.
 
 Nhập JSON vào EasyEDA Standard bằng **File → Open → EasyEDA… → Import File**. File vẫn mang tên Rev B; kiểm tra ký hiệu Wemos D1 mini và bảng chân để phân biệt với bản ESP32 trước đây.
 
@@ -46,11 +47,11 @@ USB sạc → TP4056 ↔ Li-Po 1S 300 mAh
            OUT → SW2 → JP1 → chân 5V D1 mini → ổn áp trên bo → 3V3/MPU6050
 ```
 
-- TP4056 không có power path: tắt SW2 để ngắt tải khi sạc. Chọn dòng sạc theo thông số viên pin; sơ đồ ghi Rprog 4,7 kΩ nhưng phải đối chiếu module thực tế.
+- Tắt SW2 khi sạc để ngắt tải. Đối chiếu Rprog và dòng sạc với tài liệu của module và của đúng viên pin.
 - Trước khi cắm USB của D1 mini để nạp/debug, tắt SW2 và mở JP1. Không cấp đồng thời hai nguồn khi chưa kiểm tra mạch cách ly của bo.
 - Cấp pin vào chân 5V là phương án đang vẽ, chưa được đo sụt áp hoặc kiểm chứng với regulator của bo thực tế. Có thể reset khi pin giảm áp hoặc Wi-Fi phát.
 - BOM có phương án TPS63070 tạo 3,3 V rồi cấp vào chân 3V3; phương án này chưa được vẽ trong JSON. Nếu chọn, cần sửa cả JSON, bản xuất và bộ kiểm tra kết nối.
-- Không nối pin 3,7–4,2 V trực tiếp vào 3V3 hoặc A0. Kiểm tra cực pin và giới hạn A0 của đúng bo. Sơ đồ module đang gộp GND; không dùng ký hiệu đó để nối tắt B− với OUT− trên module bảo vệ.
+- Dùng cặp B+/B− cho pin và OUT+/OUT− cho tải. Giữ riêng B− và OUT− ở phần đấu dây ngoài module. Giữ hở R6 trong lượt thử USB và kiểm tra giới hạn A0 trước khi nối mạch đo pin. [Tài liệu module sạc có bảo vệ 03962A](https://make.epfl.ch/storage/media/1242/Module_charge_TP4056.pdf)
 
 Ước tính 3–3,5 giờ trong BOM chưa phải kết quả đo. Chưa có bằng chứng pin 300 mAh đạt mục tiêu 24 giờ.
 
@@ -62,16 +63,16 @@ Từ thư mục gốc repo:
 python3 docs/hardware/validate_schematic.py
 ```
 
-Kết quả mong đợi: **2 trang, 19 ký hiệu, 55 chân, 19 net**. Bộ kiểm tra xác nhận SDA D2, SCL D1, còi D5, nút D6 và LED D7. Kết quả này chỉ đối chiếu kết nối trong JSON; không thay thế đo điện áp, dòng sạc, cách ly nguồn hoặc thử mạch thật.
+Kết quả mong đợi: **2 trang, 19 ký hiệu, 57 chân, 21 net**. Bộ kiểm tra xác nhận SDA D2, SCL D1, còi D5, nút D6 và LED D7. Kết quả này chỉ đối chiếu kết nối trong JSON; không thay thế đo điện áp, dòng sạc, cách ly nguồn hoặc thử mạch thật.
 
-Nếu đã cài CairoSVG, xuất lại sau khi sửa SVG:
+Để tái xuất từ JSON, cài PyMuPDF và Pillow rồi chạy:
 
 ```sh
-cairosvg docs/hardware/SmartFallGuard_RevB.svg -o docs/hardware_schematic.pdf
-cairosvg docs/hardware/SmartFallGuard_RevB.svg -o docs/hardware_schematic.png
+python -m pip install PyMuPDF Pillow
+python docs/hardware/export_schematic.py
 ```
 
-SVG không tự sinh từ JSON. Phải đối chiếu hai bản trước khi xuất; lệnh trên chỉ xuất nội dung có trong SVG. Footprint chưa chốt, sơ đồ chưa phải PCB sẵn sàng sản xuất.
+File nguồn EasyEDA hiện ở mức sơ đồ module, chưa chốt footprint.
 
 ## Project EasyEDA đã có
 

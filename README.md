@@ -46,7 +46,7 @@ FSM bản nền:
 
 ## 3. Phần cứng và nguồn điện
 
-Bo hiện dùng là **Wemos D1 mini ESP8266**. Dùng [sơ đồ Rev B cập nhật cho ESP8266](docs/hardware/README.md), [danh sách linh kiện](docs/HARDWARE_BOM.md) và [hướng dẫn nạp chương trình thử](firmware/README.md).
+Bo hiện dùng là **Wemos D1 mini ESP8266**. Dùng [sơ đồ Rev B cập nhật cho ESP8266](docs/hardware/README.md), [danh sách linh kiện](docs/HARDWARE_BOM.md) và [hướng dẫn nạp chương trình thử](firmware/README.md) và [biên bản kiểm tra Spiral 1](docs/hardware/SP1_HARDWARE_VALIDATION.md).
 
 | Chức năng | Chân D1 mini (GPIO) | Ghi chú |
 |---|---|---|
@@ -81,7 +81,7 @@ TP4056 không có power path: ngắt tải khi sạc. Tắt công tắc pin và 
 
 Với pin 300 mAh, chạy 24 giờ đòi hỏi dòng trung bình lý tưởng ≤12,5 mA trước tổn hao và dung lượng dự phòng. Ước tính 3–3,5 giờ trong BOM chưa phải kết quả đo. Không suy ra thời lượng thực từ dòng deep sleep khi thiết bị cần lấy mẫu liên tục.
 
-Xem [bằng chứng thử hạ tầng](docs/INFRA_TEST_REPORT.md), [mẫu đo pin](docs/BATTERY_BENCHMARK_REPORT.md) và [kế hoạch 50 ca thử](docs/TEST_CASES_50_FALLS.md). Repo có sơ đồ ESP8266 và [wireframe dashboard](docs/ui_wireframe.png). `LATENCY_TEST_RESULTS.xlsx` đang là tệp rỗng. Xem [quy trình đo độ trễ](docs/LATENCY_TEST_PLAN.md).
+Xem [bằng chứng thử hạ tầng](docs/INFRA_TEST_REPORT.md), [mẫu đo pin](docs/BATTERY_BENCHMARK_REPORT.md) và [kế hoạch 50 ca thử](docs/TEST_CASES_50_FALLS.md). Repo có sơ đồ ESP8266 và [wireframe dashboard](docs/ui_wireframe.png). `LATENCY_TEST_RESULTS.xlsx` đang là tệp rỗng. Xem [quy trình đo độ trễ](docs/LATENCY_TEST_PLAN.md). Sơ đồ Rev B xuất đủ trang nguồn và tín hiệu/I/O.
 
 ## 5. Thiết lập môi trường phát triển
 

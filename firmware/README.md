@@ -1,21 +1,35 @@
 # Chạy thử trên Wemos D1 mini ESP8266
 
-Dùng bảng chân trong [tài liệu phần cứng](../docs/hardware/README.md). SDA D2/GPIO4, SCL D1/GPIO5, còi D5/GPIO14, nút hủy D6/GPIO12, LED D7/GPIO13. Không dùng GPIO18/19/21/22/23 của bản ESP32 cũ.
+Chọn bo **LOLIN(WEMOS) D1 R2 & mini** trong Arduino IDE và mở từng file `.ino` trong thư mục riêng của sketch. [Sơ đồ và bảng chân](../docs/hardware/README.md) dùng SDA D2/GPIO4, SCL D1/GPIO5, còi D5/GPIO14, nút hủy D6/GPIO12 và LED D7/GPIO13.
 
-## Nạp từng chương trình thử
+Trước khi nạp, ngắt pin, mở JP1 và cấp nguồn cho D1 mini qua cáp USB dữ liệu. MPU6050 dùng logic I²C 3,3 V, chung GND với D1 mini, và AD0 nối GND để chọn địa chỉ `0x68`. Serial Monitor dùng **115200 baud**.
 
-1. Cài Arduino IDE và [ESP8266 Arduino Core](https://arduino-esp8266.readthedocs.io/en/latest/installing.html). Chọn bo **LOLIN(WEMOS) D1 R2 & mini**, đúng cổng serial và cáp USB dữ liệu. Xác định chip USB-UART của bo trước khi cài driver.
-2. Ngắt nguồn pin, mở JP1; chạy bằng USB D1 mini. Nối GND chung, kiểm tra nguồn MPU6050 và pull-up I²C lên 3,3 V.
-3. Chép `tests/i2c_scanner.ino` vào thư mục riêng `i2c_scanner/`, mở sketch rồi nạp. Serial Monitor dùng **115200 baud**. Với AD0 nối GND, cần thấy địa chỉ **0x68**. Sketch còn thử còi/LED khi khởi động và đọc nút D6 trong vòng quét.
-4. Chép `tests/wifi_test.ino` vào thư mục riêng `wifi_test/`. Điền SSID/password mạng 2,4 GHz trên máy local, không commit thông tin thật. Nạp riêng và kiểm tra IP, mức sóng cùng thông báo khi mất mạng.
-5. Ghi ngày thử, phiên bản core, model bo, cách đấu và log serial. Chưa có bằng chứng build/nạp bo trong repo; mã thử không phải kết quả nghiệm thu.
+## Spiral 1
 
-Hai sketch phải nằm trong hai thư mục riêng; không ghép vào chương trình chính. Các dòng chú thích đầu file vẫn nhắc ESP32/GPIO21/22, nhưng hằng chân và thư viện trong mã thử đã dùng ESP8266 như bảng trên.
+1. Nạp [i2c_scanner.ino](tests/i2c_scanner/i2c_scanner.ino). Lưu dòng `[PASS] MPU6050 address=0x68 WHO_AM_I=0x68`. Quan sát còi/LED lúc khởi động, rồi bấm D6 và lưu dòng `[PASS] Cancel button D6 pressed`.
+2. Tạo `firmware/tests/wifi_test/wifi_secrets.h` trên máy local, rồi nạp [wifi_test.ino](tests/wifi_test/wifi_test.ino). Thay thông tin mạng Wi-Fi 2,4 GHz trong ví dụ sau. Git bỏ qua file này.
 
-## Phần còn cần triển khai
+   ```cpp
+   constexpr char kWifiSsid[] = "TEN_MANG";
+   constexpr char kWifiPassword[] = "MAT_KHAU";
+   ```
 
-`SmartFallGuard.ino`, driver MPU6050, FSM và buffer hiện còn TODO. Chương trình chính chưa đọc cảm biến, phát hiện ngã hoặc gửi MQTT. Khi triển khai, dùng chân ESP8266 ở trên thay cho GPIO cũ còn ghi trong chú thích.
+3. Lưu dòng `[PASS] Wi-Fi connected, IP=...`. Có thể tắt rồi bật lại hotspot thử để kiểm tra LED D7 và log khi mất rồi kết nối lại. Lưu kết quả vào [biên bản SP1](../docs/hardware/SP1_HARDWARE_VALIDATION.md).
 
-Sketch scanner quét lại sau khoảng 3 giây; sketch Wi-Fi chờ kết nối trong `setup()` và kiểm tra mỗi 5 giây. Đây là chương trình thử riêng, chưa đáp ứng vòng lấy mẫu 20 ms. Không dùng kết quả kết nối Wi-Fi để kết luận đã chạy được cảm biến 50 Hz, MQTT/TLS hoặc phát hiện ngã.
+Có thể build cả hai sketch và firmware Spiral 2 bằng [Arduino CLI](https://docs.arduino.cc/arduino-cli/commands-reference/arduino-cli_compile) từ thư mục gốc repo.
 
-Sau hai bài thử, mới triển khai đọc gia tốc/gyro, hiệu chuẩn, FSM, chống dội nút, MQTT và bộ nhớ sự kiện. Đo lại chu kỳ lấy mẫu khi Wi-Fi/TLS kết nối hoặc nối lại. Kiểm tra cổng A0 và mạch nguồn của bo thực tế trước khi nối pin.
+```sh
+arduino-cli compile -b esp8266:esp8266:d1_mini --warnings all firmware/tests/i2c_scanner
+arduino-cli compile -b esp8266:esp8266:d1_mini --warnings all firmware/tests/wifi_test
+arduino-cli compile -b esp8266:esp8266:d1_mini --warnings all firmware/SmartFallGuard
+```
+
+## Chuẩn bị Spiral 2
+
+Sau khi scanner qua bài thử trên bo, nạp [SmartFallGuard.ino](SmartFallGuard/SmartFallGuard.ino). Sketch đọc accel và gyro mỗi 20 ms và in số mẫu, số lỗi I²C, số nhịp bị bỏ qua và giá trị mẫu gần nhất theo cửa sổ khoảng một giây.
+
+- Giữ cảm biến yên ở vài hướng để kiểm tra dấu trục, SVM quanh 1 g và độ lệch gyro. Lưu dữ liệu thực trước khi chọn phép hiệu chuẩn và ngưỡng.
+- Đối chiếu `samples` với `window_ms / 20`, kiểm tra `read_errors` và `missed_slots` trong ít nhất 60 giây. Lặp phép đo sau khi tích hợp Wi-Fi/MQTT và khi mạng kết nối lại.
+- `pitch_accel_deg` là góc tính từ gia tốc khi gần tĩnh. Bước tiếp theo là hiệu chuẩn gyro, dùng thời gian giữa các mẫu để ghép góc, rồi triển khai FSM, cảnh báo tại chỗ và MQTT theo [kế hoạch Spiral 2](../docs/spirals/SPIRAL_2_CORE_ALGORITHM_REALTIME.md).
+
+Thông số các thanh ghi IMU theo [MPU-6050 Register Map của TDK InvenSense](https://invensense.tdk.com/wp-content/uploads/2015/02/MPU-6000-Register-Map.pdf).
