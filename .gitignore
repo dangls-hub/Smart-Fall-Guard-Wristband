@@ -27,3 +27,7 @@ broker/passwd
 Thumbs.db
 .vscode/
 .idea/
+.tmp-fe-delivery/
+*.inspect.ndjson
+# Unreviewed DOCX locked by Word during failed render; do not publish until visually checked.
+docs/delivery/CHUONG_5_6_HAI_DANG_DRAFT.docx
