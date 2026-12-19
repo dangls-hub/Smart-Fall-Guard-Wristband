@@ -1,4 +1,4 @@
-﻿# Frontend — Hải Đăng, Spiral 1 và 2
+# Frontend — Hải Đăng, Spiral 1 và 2
 
 Chạy Node 22, sao chép frontend/.env.example thành frontend/.env.local, chạy npm install rồi npm run dev trong frontend. VITE_BACKEND_URL phải khớp backend; CORS_ORIGIN phía backend phải cho phép origin của Vite. VITE_DEVICE_ID mặc định esp32_001 được giữ tương thích với dữ liệu cũ dù phần cứng đã chuyển ESP8266. VITE_CONTACT_PHONE là số người hỗ trợ tùy chọn.
 
@@ -12,7 +12,7 @@ Chạy Node 22, sao chép frontend/.env.example thành frontend/.env.local, ch�
 
 Backend hiện chưa triển khai socketService. Đây là hợp đồng frontend đang chờ, chưa phải API đang hoạt động:
 
-- Client emit JOIN_DEVICE với { device_id } sau mỗi connect/reconnect. Backend phải xác thực/phân quyền trước khi cho vào phòng.
+- Client emit device:join với chuỗi deviceId sau mỗi connect/reconnect. Backend phải xác thực/phân quyền trước khi cho vào phòng.
 - TELEMETRY_UPDATE: { device_id, ax, ay, az, svm }, các giá trị gia tốc là số hữu hạn, đơn vị g. Trục thời gian dùng lúc trình duyệt nhận mẫu.
 - EMERGENCY_FALL_DETECTED: { device_id, event_id, id?, svm_peak?, occurred_at? }. id là khóa database dùng resolve khi có; nếu thiếu, frontend gửi event_id. Backend cần thống nhất định danh route trước khi tích hợp.
 - POST /api/events/:id/resolve: HTTP 2xx mới được coi là thành công. Backend hiện chưa có route này; frontend giữ cảnh báo và hiển thị lỗi khi request thất bại. Trạng thái hỗ trợ chỉ lưu trong phiên frontend; lịch sử bền vững cần REST API.

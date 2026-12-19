@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { io } from 'socket.io-client';
 export const SERVER_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:5000';
 export function useSocket(deviceId) {
@@ -9,7 +9,7 @@ export function useSocket(deviceId) {
     let frame;
     let pending = [];
     socket.on('connect', () => {
-      socket.emit('JOIN_DEVICE', { device_id: deviceId });
+      socket.emit('device:join', deviceId);
       setState(s => ({ ...s, connected: true, error: '' }));
     });
     socket.on('disconnect', () => setState(s => ({ ...s, connected: false })));
