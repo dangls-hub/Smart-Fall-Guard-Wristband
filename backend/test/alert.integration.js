@@ -1,4 +1,5 @@
 // [SP2-BE-01] End to end through server.js: MQTT alert → PostgreSQL → event_ack → Socket.io.
+// [SP3-BE-01] Also checks Telegram notifications and buttons against a fake Bot API (no network).
 // Real PostgreSQL (disposable database), real MQTT.js client and Socket.io client/server.
 // The broker is a loopback TCP peer speaking MQTT; Mosquitto auth/TLS is tested separately.
 const { test } = require('node:test');
@@ -86,11 +87,23 @@ test('alert ingest end to end with PostgreSQL, event_ack and Socket.io', { timeo
 
     const subscribed = once(peer, 'subscribed', { signal: AbortSignal.timeout(5000) });
     const quiet = { info() {}, warn() {}, error: (...args) => console.error(...args) };
-    app = startServer({ logger: quiet, env: {
+    // Fake Bot API: never reaches Telegram even if the local .env holds a real token.
+    const telegramSends = [];
+    const telegramCalls = [];
+    const fakeTelegram = async (requestUrl, init) => {
+        const method = requestUrl.split('/').at(-1);
+        const body = JSON.parse(init.body);
+        telegramCalls.push({ method, body });
+        if (method === 'sendMessage') telegramSends.push(body);
+        return { ok: true, status: 200, json: async () => ({ ok: true, result: { message_id: 1 } }) };
+    };
+    app = startServer({ logger: quiet, webhookDeps: { fetch: fakeTelegram, polling: false }, env: {
         ...process.env, HEARTBEAT_ENABLED: 'false', HOST: '127.0.0.1', PORT: '0',
         CORS_ORIGIN: 'http://test.local',
         MQTT_HOST: '127.0.0.1', MQTT_PORT: String(peer.address().port), MQTT_PROTOCOL: 'mqtt',
         MQTT_USERNAME: 'fallguard_backend', MQTT_PASSWORD: 'mock-peer-only',
+        TELEGRAM_BOT_TOKEN: `123456:${'x'.repeat(35)}`, TELEGRAM_CHAT_ID: '-100777',
+        SMTP_HOST: '', SMTP_USER: '', SMTP_PASS: '', ALERT_EMAIL_TO: '',
     } });
     await once(app.server, 'listening');
     await subscribed;
@@ -155,6 +168,10 @@ test('alert ingest end to end with PostgreSQL, event_ack and Socket.io', { timeo
         // REST returns the same shape, so a reconnecting dashboard can reload it.
         const today = await (await fetch(`${url}/api/events`)).json();
         assert.deepEqual(today.data.find(e => e.event_id === eventId), event);
+        await until(() => telegramSends.length === 1, 'Telegram alert');
+        assert.equal(telegramSends[0].chat_id, '-100777');
+        assert.equal(telegramSends[0].reply_markup.inline_keyboard[0][0].callback_data, `fg:s:${event.id}`);
+        assert.match(telegramSends[0].text, new RegExp(`<code>${device}</code>`));
     });
 
     await t.test('duplicate event_id: one row, re-acknowledged, no second dashboard alert', async () => {
@@ -171,6 +188,24 @@ test('alert ingest end to end with PostgreSQL, event_ack and Socket.io', { timeo
         const stored = await rows(eventId);
         assert.equal(stored.length, 1);
         assert.equal(stored[0].svm_peak, 3.42, 'the first stored copy is kept');
+        assert.equal(telegramSends.length, 2, 'Telegram only for the new event, not for duplicates');
+    });
+
+    await t.test('Telegram button resolves the stored event once in PostgreSQL', async () => {
+        const id = seen[0].event.id;
+        const press = (data, chatId = -100777) => app.webhookAlert.handleUpdate({ update_id: 1, callback_query: {
+            id: `cq-${telegramCalls.length}`, data, from: { id: 5, first_name: 'Lan' },
+            message: { message_id: 9, chat: { id: chatId } } } });
+        await press(`fg:f:${id}`, -100888); // Not the configured chat.
+        assert.equal((await db.query('SELECT is_resolved FROM fall_events WHERE id = $1', [id])).rows[0].is_resolved, false);
+        await press(`fg:f:${id}`);
+        assert.equal((await db.query('SELECT is_resolved FROM fall_events WHERE id = $1', [id])).rows[0].is_resolved, true);
+        await press(`fg:s:${id}`);
+        const answers = telegramCalls.filter(c => c.method === 'answerCallbackQuery').map(c => c.body.text);
+        assert.deepEqual(answers, ['Chat này không được phép xử lý cảnh báo.', 'Đã ghi nhận: báo nhầm.',
+            'Sự kiện đã được xử lý trước đó.']);
+        const rest = await (await fetch(`${url}/api/events/${id}/resolve`, { method: 'POST' })).json();
+        assert.equal(rest.meta.already_resolved, true);
     });
 
     await t.test('retained or invalid alerts are neither stored nor acknowledged', async () => {
