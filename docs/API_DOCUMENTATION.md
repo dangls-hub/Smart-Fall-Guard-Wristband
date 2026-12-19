@@ -133,7 +133,9 @@ curl.exe -s -X POST http://127.0.0.1:5000/api/events/10/resolve
 | Không có sự kiện | 404 | `EVENT_NOT_FOUND` |
 | Body không phải JSON | 400 | `INVALID_JSON` |
 
-**Giới hạn:** schema chưa có `resolved_at`/`resolved_by`, nên chưa lưu vết ai xử lý và lúc nào. Resolve không gửi `CANCEL_ALARM` xuống thiết bị; dashboard gọi riêng `POST /api/devices/:id/command` nếu cần tắt còi.
+Nút `[Đã hỗ trợ an toàn]`/`[Báo nhầm]` trên Telegram (SP3-BE-01) dùng cùng câu SQL này, xem [WEBHOOK_ALERTS.md](WEBHOOK_ALERTS.md#nút-bấm-telegram).
+
+**Giới hạn:** schema chưa có `resolved_at`/`resolved_by`/lý do (báo nhầm), nên chưa lưu vết ai xử lý, lúc nào và vì sao. Resolve không gửi `CANCEL_ALARM` xuống thiết bị; dashboard gọi riêng `POST /api/devices/:id/command` nếu cần tắt còi.
 
 ## POST /api/devices/:id/command
 

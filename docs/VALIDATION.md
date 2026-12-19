@@ -346,7 +346,7 @@ Không tự đánh dấu nghiệm thu reviewer hoặc hoàn thành Spiral 2.
 
 ## SP3-BE-02 — 19/12/2026
 
-Base: `8e09b1c` (`main`, gồm SP2-BE-02 và SP2-BE-01). Nhánh `sp3-be02`. Working tree ban đầu sạch.
+Base: `8e09b1c` (`main`, gồm SP2-BE-02 và SP2-BE-01). Nhánh `feat/sp3-be02-command-downlink`. Working tree ban đầu sạch.
 
 Đã triển khai lệnh downlink:
 
@@ -411,5 +411,53 @@ Giới hạn còn lại:
 - Timeout PUBACK 3 giây đánh dấu `FAILED` nhưng gói QoS 1 có thể vẫn tới thiết bị sau đó; ack thật khi đó ghi đè `FAILED`.
 - Chưa có xác thực/phân quyền và giới hạn tần suất: client nào gọi được backend cũng gửi lệnh được tới mọi thiết bị. Giữ backend ở loopback.
 - Volume PostgreSQL đã có dữ liệu cần chạy migration 003 thủ công ([DATABASE.md](DATABASE.md#migration-003--lệnh-downlink)).
+
+## SP3-BE-01 — 19/12/2026
+
+Base: `8e09b1c` (`main`, đã gồm SP2-BE-01 và SP2-BE-02). Nhánh `feat/sp3-be01-webhook-alert`, nối tiếp SP3-BE-02. Working tree ban đầu sạch. Không có migration; không đổi schema.
+
+Đã triển khai gửi cảnh báo Telegram/Email cho **sự kiện ngã mới**, gọi ngay sau Socket.io trong `emitFall` của `server.js` (bản tin trùng không gửi). `notifyFall` chỉ xếp hàng và trả về; gửi ở tick sau với hàng đợi 50 job, 2 job đồng thời, tối đa 3 lần gửi mỗi kênh, timeout 10 giây mỗi lần, backoff 1 s/4 s, tôn trọng Telegram 429 `retry_after`. Tin Telegram HTML có hai nút `[Đã hỗ trợ an toàn]`/`[Báo nhầm]` (`callback_data` `fg:s:{id}`/`fg:f:{id}`). Nút được đọc bằng long polling, chỉ nhận từ chat trong `TELEGRAM_CHAT_ID`, resolve bằng `resolveFallEvent` tách ra từ `eventController.js` (REST dùng chung), trả lời callback và sửa tin nhắn ghi người xử lý. `stop()` được chờ trong shutdown sau ingest, gửi nốt tối đa 3 giây rồi hủy. Chi tiết và giới hạn: [WEBHOOK_ALERTS.md](WEBHOOK_ALERTS.md).
+
+File mới: `backend/services/webhookAlert.js`, `backend/services/alertMessage.js`, `backend/services/telegramClient.js`, `backend/test/alertMessage.test.js`, `backend/test/webhookAlert.test.js`, `docs/WEBHOOK_ALERTS.md`. `server.js` chỉ thêm phần nối dây (tạo service, `emitFall`, `start()`, `stop()`, tham số `webhookDeps` cho test, trả `webhookAlert`). `.env.example` thêm `SMTP_SECURE`, `ALERT_EMAIL_FROM` và chú thích.
+
+Dependencies: **bỏ** `node-telegram-bot-api` 0.66 (kéo theo `request` với các advisory critical/moderate ở `form-data`, `tough-cookie`, `qs`, `uuid`). Telegram gọi Bot API trực tiếp bằng `fetch` của Node 22. `nodemailer` 6.10.1 → **10.6.7** để hết các advisory của nó. `npm audit` sau thay đổi còn 3 high (`engine.io`, `socket.io-adapter`, `ws` qua `socket.io`), có từ trước và ngoài phạm vi task này.
+
+Môi trường: Linux (container), Node.js **22.23.5**, npm 10.9.9. PostgreSQL thật: container tạm `postgres:17-alpine` (17.12) trên `127.0.0.1:55434`, server `timezone=Asia/Ho_Chi_Minh`. Mật khẩu ngẫu nhiên, không ghi vào repo; container được xóa sau khi chạy. Không có `.env` trong checkout.
+
+Đã chạy thực tế:
+
+- `cd backend && npm ci && npm test`: **69/69 pass**, 0 fail/skip/cancel (47 test cũ + 6 `alertMessage.test.js` + 16 `webhookAlert.test.js`). Tất cả dùng Bot API (`fetch`) và SMTP transport giả, không gửi mạng:
+  - định dạng tin nhắn, escape HTML cho Telegram/email và tên người bấm, giờ `Asia/Ho_Chi_Minh` qua ranh giới ngày, nhãn simulator, `callback_data` ≤ 64 byte và từ chối dữ liệu sai;
+  - cấu hình: mỗi kênh tắt bằng đúng một cảnh báo chỉ nêu tên biến; token/chat ID/cổng sai; mặc định `SMTP_SECURE` và người gửi;
+  - nội dung `sendMessage`/`sendMail`, `requireTLS`, đóng transport khi dừng; log không chứa token/mật khẩu;
+  - retry: 502 → đúng 3 lần; 403 và SMTP `EAUTH` → 1 lần; timeout mỗi lần gửi; 429 `retry_after` có giới hạn;
+  - `notifyFall` trả về đồng bộ, không gọi `fetch` trên stack của ingest, không ném lỗi; hàng đợi đầy thì bỏ job có log;
+  - nối dây giống `server.js` qua `alertIngest` thật: alert mới + bản trùng → 2 ACK, 1 socket, 1 Telegram, 1 email; ingest xong < 100 ms trong khi Telegram/SMTP treo; `stop()` hủy job treo sau deadline;
+  - `stop()` gửi nốt hàng đợi trước deadline, idempotent, từ chối alert sau khi dừng;
+  - nút: an toàn, báo nhầm (resolve + log warn), bấm lần hai, chat lạ, thiếu `message`, dữ liệu sai, sự kiện không tồn tại, CSDL lỗi;
+  - polling: offset được xác nhận, lỗi tạm thời được thử lại, 401 dừng hẳn, `stop()` cắt long poll ngay.
+- `npm run test:alert-postgres`: **6/6 pass** trên cả hai trường hợp: database tạo từ schema trước SP2-BE-01 (`dcd888e`, 7 cột `fall_events`) rồi chạy migration 001 hai lần, và database tạo từ `schema.sql` hiện tại. Bài này dùng `startServer` thật, peer MQTT qua TCP và Bot API giả (`webhookDeps`), email tắt. Subtest mới: mỗi sự kiện mới đúng một `sendMessage` có `callback_data` đúng `id`; bản trùng không gửi; nút từ chat lạ không đổi CSDL; `[Báo nhầm]` đổi `is_resolved` thành `true` trong PostgreSQL; bấm lại trả "đã xử lý trước đó"; REST resolve sau đó trả `already_resolved: true`.
+  - Độ trễ MQTT → Socket.io 30 alert: schema cũ trung bình 3,5 ms, p95 3,4 ms, tối đa 43,3 ms; schema mới trung bình 4,2 ms, p95 5,2 ms, tối đa 47 ms. Mức tối đa ~45 ms là một lần đơn lẻ; chạy cùng bài của `main` (không có webhook) trên cùng máy cũng có tối đa 46,9 ms và 42,8 ms, nên đây là đặc điểm môi trường, không phải do webhook.
+- `npm run test:api-postgres`: **6/6 pass** (REST resolve sau khi tách `resolveFallEvent` vẫn cập nhật một lần, lần hai idempotent).
+- `node --test test/heartbeat.integration.js`: **1/1 pass**, OFFLINE sau 19,814 giây.
+- Smoke `node server.js` với PostgreSQL thật, không cấu hình Telegram/SMTP, MQTT trỏ tới cổng không có broker: hai dòng `[Webhook] ... disabled: missing ...`, `POST /api/events/999999/resolve` trả 404 `EVENT_NOT_FOUND`, SIGTERM tắt sạch (exit 0, 18 ms).
+- Mutation (đã khôi phục cả ba):
+  - cho ingest `await` việc gửi webhook: 6/16 test `webhookAlert.test.js` thất bại, trong đó test nối dây báo ingest mất 1002 ms;
+  - phát `emitFall` cả cho bản trùng: test nối dây thất bại (2 tin Telegram);
+  - bỏ kiểm tra chat ID của nút: test nút từ chat lạ thất bại.
+
+Chưa chạy:
+
+- **Gửi thật** tới Telegram Bot API và SMTP/Gmail (không có token/tài khoản; mọi test dùng giả lập). Chưa kiểm chứng Telegram hiển thị HTML/emoji/nút, việc sửa tin nhắn, giới hạn tốc độ thật, Gmail App Password, thư rơi vào spam.
+- Long polling với Telegram thật (409 khi có webhook/tiến trình khác, mạng chập chờn).
+- Mosquitto thật (`npm run test:mosquitto` và smoke ACL), TLS, ESP8266 thật qua Wi-Fi. Độ trễ từ alert tới lúc người thân nhận Telegram/email chưa đo.
+
+Giới hạn còn lại:
+
+- Chưa có GPS: tin nhắn ghi "chưa có vị trí".
+- "Báo nhầm" lưu giống "Đã hỗ trợ an toàn" (`is_resolved = TRUE`); lý do chỉ có trong log và tin Telegram. Đề xuất migration sau: `resolution`, `resolved_at`, `resolved_by`.
+- Hàng đợi chỉ trong bộ nhớ: backend tắt trước khi gửi thì không gửi bù. Timeout có thể gây gửi trùng.
+- Mọi thành viên của nhóm Telegram đã cấu hình đều bấm được nút; dashboard chưa nhận socket event khi sự kiện được resolve từ Telegram.
+- Nút không gửi `CANCEL_ALARM` xuống thiết bị (SP3-BE-02).
 
 Không tự đánh dấu nghiệm thu reviewer hoặc hoàn thành Spiral 3.

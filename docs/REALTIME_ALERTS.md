@@ -106,7 +106,7 @@ Một kết nối theo dõi tối đa 50 thiết bị. Server phát:
 
 - `received_at` là lúc backend nhận bản tin MQTT (mốc **B** trong `LATENCY_TEST_PLAN.md`); `occurred_at` là giờ thiết bị báo, có thể `null`. Hiển thị cả hai cho sự kiện gửi bù.
 - Đánh dấu đã hỗ trợ bằng `POST /api/events/:id/resolve` với `id` ở trên.
-- Socket chỉ phát khi trang đang mở và kết nối. Không thay thế Telegram/Email (SP3-BE-01).
+- Socket chỉ phát khi trang đang mở và kết nối. Cùng lúc đó backend gửi Telegram/Email cho sự kiện mới (SP3-BE-01), không chờ và không làm chậm ACK/socket: xem [WEBHOOK_ALERTS.md](WEBHOOK_ALERTS.md). Bấm nút trên Telegram cũng resolve sự kiện; dashboard nên nạp lại `GET /api/events` để thấy `is_resolved` mới (chưa có socket event cho resolve).
 
 ## Cài đặt
 
