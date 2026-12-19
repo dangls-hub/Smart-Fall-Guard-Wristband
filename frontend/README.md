@@ -10,7 +10,7 @@ Chạy Node 22, sao chép frontend/.env.example thành frontend/.env.local, ch�
 
 ## Hợp đồng Socket.io đề xuất, cần phối hợp backend
 
-Backend hiện chưa triển khai socketService. Đây là hợp đồng frontend đang chờ, chưa phải API đang hoạt động:
+Backend main đã triển khai device:join và EMERGENCY_FALL_DETECTED theo docs/REALTIME_ALERTS.md. TELEMETRY_UPDATE vẫn cần phối hợp triển khai:
 
 - Client emit device:join với chuỗi deviceId sau mỗi connect/reconnect. Backend phải xác thực/phân quyền trước khi cho vào phòng.
 - TELEMETRY_UPDATE: { device_id, ax, ay, az, svm }, các giá trị gia tốc là số hữu hạn, đơn vị g. Trục thời gian dùng lúc trình duyệt nhận mẫu.
@@ -32,7 +32,7 @@ Simulator chạy độc lập trên trình duyệt, sinh 30 mẫu mỗi lượt 
 
 Endpoint đề xuất POST /api/simulator/runs nhận { run_id, source: 'simulator', samples: [...] }; phải trả { run_id, status: 'STORED' } đúng ID trước khi frontend bỏ lượt đệm. Backend chưa có endpoint này; lỗi giữ lại dữ liệu. Khi thử lại, backend phải chống trùng run_id. Không mở endpoint này trong production khi chưa có xác thực/phân quyền và tách dữ liệu thử nghiệm.
 
-POST /api/devices/:id/command nhận { action: 'FIND_DEVICE', params: {} } hoặc { action: 'CONFIG_THRESHOLD', params: { impact_g: 2.8 } }. Frontend yêu cầu trả { command_id: '...' }. Khoảng nhập impact_g 1–8 g là giới hạn giao diện đề xuất; backend/firmware phải thống nhất và kiểm tra lại. Nhận command_id không có nghĩa thiết bị áp dụng. Hiệu ứng còi/rung thật cần ACK và phần cứng; chưa triển khai.
+POST /api/devices/:id/command nhận { action: 'FIND_DEVICE', params: {} } hoặc { action: 'CONFIG_THRESHOLD', params: { impact_g: 2.8 } }. Frontend đọc response HTTP 202 dạng { data: { command_id: '...', status: '...' } }. Khoảng nhập impact_g 1,5–7,5 g khớp giới hạn backend; backend/firmware phải thống nhất và kiểm tra lại. Nhận command_id không có nghĩa thiết bị áp dụng. Hiệu ứng còi/rung thật cần ACK và phần cứng; chưa triển khai.
 
 EvaluationPanel có 50 dòng kế hoạch cân bằng 25/25, phân tập/nguồn rõ ràng và xuất JSON. Chỉ tính dòng thuộc evaluation, hardware, có raw_log không rỗng và kết quả yes/no. Việc có raw_log không tự chứng minh log hợp lệ; người thử phải kiểm tra bằng chứng. Chưa có dữ liệu thực. Workbook docs/delivery/TEST_CASES_50_FALLS.xlsx có cùng kế hoạch và công thức; đây là file mẫu nhập liệu, không phải kết quả. Nhãn thực trong web gắn với kịch bản; nếu lần thử khác kế hoạch, ghi vào workbook và mô tả điều kiện.
 

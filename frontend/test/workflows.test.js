@@ -1,4 +1,4 @@
-﻿import test from 'node:test';
+import test from 'node:test';
 import assert from 'node:assert/strict';
 import { initialCases, metrics } from '../src/lib/evaluation.js';
 import { scenarioSamples, sendCommand } from '../src/lib/simulator.js';
@@ -19,6 +19,8 @@ test('fall traces contain free fall, impact, posture and inactivity while clap h
 test('commands require a server receipt, and HTTP failure rejects', async () => {
  const original = globalThis.fetch;
  try { globalThis.fetch = async () => ({ ok: false, status: 501 }); await assert.rejects(sendCommand('http://test', 'device', 'FIND_DEVICE'), /501/);
- globalThis.fetch = async () => ({ ok: true, json: async () => ({}) }); await assert.rejects(sendCommand('http://test', 'device', 'FIND_DEVICE'), /command_id/);
+ globalThis.fetch = async () => ({ ok: true, json: async () => ({ data: {} }) }); await assert.rejects(sendCommand('http://test', 'device', 'FIND_DEVICE'), /command_id/);
+ globalThis.fetch = async () => ({ ok: true, status: 202, json: async () => ({ data: { command_id: 'cmd-202', status: 'SENT' } }) });
+ assert.deepEqual(await sendCommand('http://test', 'device', 'FIND_DEVICE'), { command_id: 'cmd-202', status: 'SENT' });
  } finally { globalThis.fetch = original; }
 });
