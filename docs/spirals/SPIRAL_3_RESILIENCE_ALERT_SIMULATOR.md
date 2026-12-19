@@ -134,3 +134,7 @@
 ## Yêu cầu bổ sung cho offline
 
 Ghi sự kiện bền vững trước lần gửi đầu; retry cùng event_id, chỉ xóa khi backend ACK sau commit. Thêm UNIQUE(device_id,event_id) bằng migration khi triển khai ingest. Thử mất ACK, cắt nguồn, queue đầy và restart. Đồng bộ lịch sử không cung cấp cảnh báo từ xa khi Wi-Fi đang mất. Không dùng thời gian server nhận làm thời gian ngã. Simulator phải gắn nguồn riêng.
+
+
+## Frontend ngày 19/12/2026
+SP3-FE-01/02 đã có simulator năm kịch bản, bộ đệm RAM và giao diện gửi FIND_DEVICE/CONFIG_THRESHOLD. API simulator/command là hợp đồng đề xuất, backend chưa triển khai. Chưa nghiệm thu ACK thiết bị hoặc hoạt động trên bo. Xem frontend/README.md.
