@@ -1,4 +1,4 @@
-// [SP1-BE-01 & SP2-BE-01] Phụ trách: Nguyễn Hữu Chính
+// [SP1-BE-01, SP2-BE-01 & SP3-BE-02] Phụ trách: Nguyễn Hữu Chính
 // Kết nối MQTT Broker, subscribe topic fallguard/v1/devices/+/+, điều phối dữ liệu và publish event_ack
 const fs = require('node:fs');
 const path = require('node:path');
@@ -120,6 +120,11 @@ function createMqttService({ env = process.env, connect = mqtt.connect, logger =
         });
     }
 
+    // Downlink commands are refused while disconnected instead of waiting in the offline queue.
+    function isConnected() {
+        return !stopping && Boolean(client?.connected);
+    }
+
     function stop() {
         if (stopPromise) return stopPromise;
         stopping = true;
@@ -145,7 +150,7 @@ function createMqttService({ env = process.env, connect = mqtt.connect, logger =
         });
         return stopPromise;
     }
-    return { start, stop, publish };
+    return { start, stop, publish, isConnected };
 }
 
 module.exports = { createMqttService, readConfig, DEVICE_TOPIC };
