@@ -57,7 +57,7 @@ Backend trả `fallguard/v1/devices/{device_id}/event_ack`, QoS 1:
 - ACK chỉ gửi **sau khi** câu lệnh ghi CSDL đã commit. Sự kiện trùng (cùng `device_id` + `event_id`) cũng được ACK lại để thiết bị dọn hàng đợi, nhưng không tạo dòng mới và không phát cảnh báo lần hai.
 - Không nhận được ACK (CSDL lỗi, backend/broker tắt, mất mạng) thì thiết bị **retry cùng `event_id`**. PUBACK của MQTT không có nghĩa là đã lưu.
 - Payload sai quy tắc, bản tin retained hoặc ID payload khác topic bị bỏ qua, **không ACK**; backend ghi log lý do. Sửa firmware thay vì retry mãi bản tin sai.
-- Topic `sync` (gửi bù offline) chưa xử lý ở task này; thuộc Spiral 3.
+- `sync` dùng cùng payload, khóa chống trùng và ACK với `alert`. Nếu sự kiện được lưu lần đầu qua `sync`, dòng mới có `is_synced = true` và được phát realtime một lần. Bản gửi lại qua một trong hai topic được ACK lại và giữ nguyên bản ghi đã lưu.
 
 ## Cho dashboard (Đăng)
 

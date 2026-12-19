@@ -46,7 +46,7 @@ Thiết lập này chỉ áp dụng cho connection của helper; công cụ impo
 
 Khi backend shutdown, HTTP ngừng nhận request mới, MQTT và heartbeat dừng; pool chỉ đóng sau khi HTTP request đang chạy hoàn tất. Deadline shutdown vẫn giới hạn tổng thời gian chờ.
 
-API hiện vẫn là khung 501; server chưa tạo helper hoặc lưu dữ liệu MQTT. Helper chưa cung cấp transaction trên một client cố định. Khi triển khai ingest/ACK, cần thêm transaction đúng cách; không chạy `BEGIN`/`COMMIT` bằng các lần `db.query` độc lập qua pool.
+`db.transaction(async tx => ...)` chạy `BEGIN`, các lệnh `tx.query(...)` và `COMMIT` trên cùng client. Callback lỗi hoặc commit lỗi sẽ rollback. `close()` chờ transaction đã nhận trước khi đóng pool. Ingest cảnh báo tiếp tục dùng một câu SQL nguyên tử, sau đó mới ACK.
 
 ## Schema và dữ liệu hiện có
 
@@ -64,7 +64,15 @@ Get-Content database/migrations/001_fall_events_ingest.sql | docker compose exec
 
 Đổi `-U`/`-d` nếu `.env` dùng tên khác. Bản ghi cũ có `event_id` NULL, không vi phạm chỉ mục duy nhất. Sau migration, `GET /api/events` trả thêm các cột trên; backend chưa migrate sẽ trả 500 khi đọc sự kiện. Đã kiểm thử trên schema nền cũ và schema mới, xem [VALIDATION.md](VALIDATION.md#sp2-be-01--18122026).
 
-Kết quả hiện có chưa chứng minh persistence qua restart PostgreSQL hoặc luồng `sync` gửi bù offline (Spiral 3).
+## Migration 002 — lưu sự kiện và index telemetry
+
+Chạy sau 001. Migration đặt mặc định UTC cho `fall_events.received_at` ở bản ghi mới và thêm index `(device_id, created_at DESC NULLS LAST, id DESC)` cho API đọc telemetry.
+
+```powershell
+Get-Content database/migrations/002_event_storage.sql | docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U fallguard -d fallguard_db
+```
+
+Migration chạy lại an toàn và giữ nguyên mốc thời gian cũ. `002_event_storage.down.sql` gỡ default và index, giữ dữ liệu. Dùng `npm run test:storage-postgres` với `STORAGE_TEST_DB` và `POSTGRES_DB` trùng nhau, có tiền tố `fallguard_storage_` và `DB_HOST=127.0.0.1`. Test tự tạo schema riêng, kiểm tra upgrade `001 → 002 → 003`, so sánh với schema mới và thử rollback 002.
 
 ## Migration 003 — lệnh downlink
 

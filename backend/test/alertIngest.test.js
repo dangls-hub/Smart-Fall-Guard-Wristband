@@ -39,7 +39,7 @@ test('new alert: stored with parameters, ACKed STORED after the write, then emit
     assert.equal(calls.queries.length, 1);
     assert.match(calls.queries[0].text, /ON CONFLICT \(device_id, event_id\) DO NOTHING/);
     assert.deepEqual(calls.queries[0].values, ['esp32_001', EVENT_ID, 'hardware', 'boot-001', 25000,
-        null, '2026-12-18T10:00:00.000Z', 3.42, 68]);
+        null, '2026-12-18T10:00:00.000Z', 3.42, 68, false]);
     assert.deepEqual(calls.acks, [{ topic: 'fallguard/v1/devices/esp32_001/event_ack',
         data: { event_id: EVENT_ID, status: 'STORED' } }]);
     assert.deepEqual(calls.emits, [{ id: 9, device_id: 'esp32_001', event_id: EVENT_ID }]);
@@ -78,7 +78,7 @@ test('ignored without touching the database: other topics, retained alerts, inva
     const { ingest, calls } = harness();
     ingest.onMessage('fallguard/v1/devices/esp32_001/status', { device_id: 'esp32_001', status: 'ONLINE' }, {});
     ingest.onMessage('fallguard/v1/devices/esp32_001/telemetry', payload(), {});
-    ingest.onMessage('fallguard/v1/devices/esp32_001/sync', payload(), {});
+    ingest.onMessage('fallguard/v1/devices/esp32_001/sync', payload(), { retain: true });
     ingest.onMessage(TOPIC, payload(), { retain: true });
     ingest.onMessage(TOPIC, payload({ device_id: 'esp32_002' }), {});
     ingest.onMessage(TOPIC, payload({ event_id: '' }), {});
@@ -87,6 +87,15 @@ test('ignored without touching the database: other topics, retained alerts, inva
     assert.equal(calls.acks.length, 0);
     assert.ok(calls.logs.some(line => line.includes('Retained alert')));
     assert.ok(calls.logs.some(line => line.includes('device_id does not match topic')));
+});
+
+test('sync keeps the occurrence time and stores the first arrival as offline', async () => {
+    const { ingest, calls } = harness();
+    const occurredAt = '2026-12-18T09:00:00.000Z';
+    ingest.onMessage(TOPIC.replace('/alert', '/sync'), payload({ occurred_at: occurredAt }), {});
+    await ingest.stop();
+    assert.deepEqual(calls.queries[0].values.slice(5), [occurredAt, RECEIVED.toISOString(), 3.42, 68, true]);
+    assert.equal(calls.acks[0].data.status, 'STORED');
 });
 
 test('parseAlert accepts the MQTT spec example and optional fields', () => {
