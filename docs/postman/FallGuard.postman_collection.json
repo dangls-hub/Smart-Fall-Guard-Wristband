@@ -1,0 +1,1846 @@
+{
+  "info": {
+    "_postman_id": "6d0f3c55-0b7e-4c1e-9a52-5f1f2a4e0b01",
+    "name": "Smart Fall-Guard Wristband — Backend REST API",
+    "description": "REST API backend Smart Fall-Guard (Nhóm 4 - GEHIHI). Tài liệu chính: docs/API_DOCUMENTATION.md.\n\n- Chọn environment \"FallGuard local\" và đặt baseUrl (mặc định http://127.0.0.1:5000).\n- Thành công: { data, meta? }. Lỗi: { error: { code, message } }. Thời gian ISO-8601 UTC.\n- Mọi endpoint cần PostgreSQL: thiếu cấu hình → 503 DATABASE_NOT_CONFIGURED, CSDL tắt → 503 DATABASE_UNAVAILABLE.\n- Backend hiện chưa có endpoint health/liveness riêng; dùng GET /api/devices để kiểm tra backend + CSDL.\n- Chưa có xác thực: chỉ chạy trên loopback/mạng tin cậy.\n- Biến collection deviceId/eventId được tự cập nhật từ GET /api/devices và GET /api/events khi có dữ liệu.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Devices",
+      "item": [
+        {
+          "name": "GET /api/devices",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/devices",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "devices"
+              ]
+            },
+            "description": "Danh sách vòng tay, % pin, ONLINE/OFFLINE (status tính theo last_seen < 15 s). Không nhận query."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('data is an array of devices', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.data).to.be.an('array');",
+                  "    body.data.forEach(d => {",
+                  "        pm.expect(d).to.include.keys('device_id', 'mac_address', 'battery_level', 'status', 'last_seen');",
+                  "        pm.expect(['ONLINE', 'OFFLINE']).to.include(d.status);",
+                  "    });",
+                  "});",
+                  "if (pm.response.json().data?.length) pm.collectionVariables.set('deviceId', pm.response.json().data[0].device_id);"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/devices",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "devices"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": [\n    {\n      \"device_id\": \"esp32_001\",\n      \"mac_address\": null,\n      \"battery_level\": 87,\n      \"status\": \"ONLINE\",\n      \"last_seen\": \"2026-12-18T09:22:23.485Z\"\n    }\n  ]\n}"
+            },
+            {
+              "name": "503 DATABASE_NOT_CONFIGURED",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/devices",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "devices"
+                  ]
+                }
+              },
+              "status": "Service Unavailable",
+              "code": 503,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"DATABASE_NOT_CONFIGURED\",\n    \"message\": \"Backend chưa được cấu hình kết nối cơ sở dữ liệu.\"\n  }\n}"
+            },
+            {
+              "name": "503 DATABASE_UNAVAILABLE",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/devices",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "devices"
+                  ]
+                }
+              },
+              "status": "Service Unavailable",
+              "code": 503,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"DATABASE_UNAVAILABLE\",\n    \"message\": \"Không truy vấn được cơ sở dữ liệu, vui lòng thử lại sau.\"\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "GET /api/devices/:id/telemetry",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/devices/{{deviceId}}/telemetry",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "devices",
+                "{{deviceId}}",
+                "telemetry"
+              ]
+            },
+            "description": "50 mẫu gia tốc mới nhất, sắp xếp cũ → mới. :id gồm chữ, số, _ hoặc -, tối đa 64 ký tự."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('telemetry shape', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.data).to.be.an('array');",
+                  "    pm.expect(body.data.length).to.be.at.most(50);",
+                  "    pm.expect(body.meta).to.eql({ device_id: pm.collectionVariables.get('deviceId'), limit: 50 });",
+                  "    body.data.forEach(p => pm.expect(p).to.include.keys('id', 'ax', 'ay', 'az', 'svm', 'pitch', 'created_at'));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/devices/{{deviceId}}/telemetry",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "devices",
+                    "{{deviceId}}",
+                    "telemetry"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": [\n    {\n      \"id\": 111,\n      \"ax\": 0.01,\n      \"ay\": -0.02,\n      \"az\": 0.99,\n      \"svm\": 0.99,\n      \"pitch\": 2.5,\n      \"created_at\": \"2026-12-18T09:22:23.485Z\"\n    }\n  ],\n  \"meta\": {\n    \"device_id\": \"esp32_001\",\n    \"limit\": 50\n  }\n}"
+            },
+            {
+              "name": "404 DEVICE_NOT_FOUND",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/devices/{{deviceId}}/telemetry",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "devices",
+                    "{{deviceId}}",
+                    "telemetry"
+                  ]
+                }
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"DEVICE_NOT_FOUND\",\n    \"message\": \"Không tìm thấy thiết bị.\"\n  }\n}"
+            },
+            {
+              "name": "400 INVALID_DEVICE_ID",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/devices/{{deviceId}}/telemetry",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "devices",
+                    "{{deviceId}}",
+                    "telemetry"
+                  ]
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"INVALID_DEVICE_ID\",\n    \"message\": \"device_id chỉ gồm chữ, số, \\\"_\\\" hoặc \\\"-\\\", tối đa 64 ký tự.\"\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "GET /api/devices/:id/telemetry — 400 INVALID_DEVICE_ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/devices/bad%20id/telemetry",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "devices",
+                "bad%20id",
+                "telemetry"
+              ]
+            },
+            "description": "Ca lỗi: device_id có khoảng trắng."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 400', () => pm.response.to.have.status(400));",
+                  "pm.test('JSON error envelope', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body).to.have.property('error');",
+                  "    pm.expect(body.error.code).to.be.a('string');",
+                  "    pm.expect(body.error.message).to.be.a('string');",
+                  "    pm.expect(body.error.code).to.eql('INVALID_DEVICE_ID');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "400 INVALID_DEVICE_ID",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/devices/bad%20id/telemetry",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "devices",
+                    "bad%20id",
+                    "telemetry"
+                  ]
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"INVALID_DEVICE_ID\",\n    \"message\": \"device_id chỉ gồm chữ, số, \\\"_\\\" hoặc \\\"-\\\", tối đa 64 ký tự.\"\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "GET /api/devices/:id/telemetry — 404 DEVICE_NOT_FOUND",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/devices/no_such_device_404/telemetry",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "devices",
+                "no_such_device_404",
+                "telemetry"
+              ]
+            },
+            "description": "Ca lỗi: thiết bị không tồn tại."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 404', () => pm.response.to.have.status(404));",
+                  "pm.test('JSON error envelope', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body).to.have.property('error');",
+                  "    pm.expect(body.error.code).to.be.a('string');",
+                  "    pm.expect(body.error.message).to.be.a('string');",
+                  "    pm.expect(body.error.code).to.eql('DEVICE_NOT_FOUND');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "404 DEVICE_NOT_FOUND",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/devices/no_such_device_404/telemetry",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "devices",
+                    "no_such_device_404",
+                    "telemetry"
+                  ]
+                }
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"DEVICE_NOT_FOUND\",\n    \"message\": \"Không tìm thấy thiết bị.\"\n  }\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Events",
+      "item": [
+        {
+          "name": "GET /api/events (hôm nay)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/events",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "events"
+              ]
+            },
+            "description": "Sự kiện ngã của hôm nay theo giờ Asia/Ho_Chi_Minh, mới → cũ. Cùng dạng phần tử với payload Socket.io EMERGENCY_FALL_DETECTED."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('events shape', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.data).to.be.an('array');",
+                  "    pm.expect(body.meta.time_zone).to.eql('Asia/Ho_Chi_Minh');",
+                  "    pm.expect(body.meta.date).to.match(/^\\d{4}-\\d{2}-\\d{2}$/);",
+                  "    body.data.forEach(e => pm.expect(e).to.include.keys('id', 'device_id', 'event_id', 'source', 'boot_id', 'uptime_ms', 'svm_peak', 'pitch_angle', 'is_resolved', 'is_synced', 'occurred_at', 'received_at', 'created_at'));",
+                  "});",
+                  "if (pm.response.json().data?.length) pm.collectionVariables.set('eventId', String(pm.response.json().data[0].id));"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/events",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "events"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": [\n    {\n      \"id\": 10,\n      \"device_id\": \"esp32_001\",\n      \"event_id\": \"4b5494d2-5518-4c9d-a60c-ae036179a413\",\n      \"source\": \"hardware\",\n      \"boot_id\": \"boot-001\",\n      \"uptime_ms\": 25000,\n      \"svm_peak\": 3.42,\n      \"pitch_angle\": 68,\n      \"is_resolved\": false,\n      \"is_synced\": false,\n      \"occurred_at\": null,\n      \"received_at\": \"2026-12-18T09:22:23.480Z\",\n      \"created_at\": \"2026-12-18T09:22:23.485Z\"\n    }\n  ],\n  \"meta\": {\n    \"date\": \"2026-12-18\",\n    \"time_zone\": \"Asia/Ho_Chi_Minh\"\n  }\n}"
+            },
+            {
+              "name": "503 DATABASE_UNAVAILABLE",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/events",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "events"
+                  ]
+                }
+              },
+              "status": "Service Unavailable",
+              "code": 503,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"DATABASE_UNAVAILABLE\",\n    \"message\": \"Không truy vấn được cơ sở dữ liệu, vui lòng thử lại sau.\"\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "GET /api/events?date=YYYY-MM-DD",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/events?date={{date}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "events"
+              ],
+              "query": [
+                {
+                  "key": "date",
+                  "value": "{{date}}",
+                  "description": "YYYY-MM-DD, ngày theo giờ Việt Nam"
+                }
+              ]
+            },
+            "description": "Sự kiện của một ngày cụ thể (giờ Việt Nam). Ngày không có thật hoặc sai định dạng → 400 INVALID_DATE."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('meta.date echoes the query', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.data).to.be.an('array');",
+                  "    pm.expect(body.meta).to.eql({ date: pm.collectionVariables.get('date'), time_zone: 'Asia/Ho_Chi_Minh' });",
+                  "    body.data.forEach(e => pm.expect(e).to.include.keys('id', 'device_id', 'event_id', 'source', 'boot_id', 'uptime_ms', 'svm_peak', 'pitch_angle', 'is_resolved', 'is_synced', 'occurred_at', 'received_at', 'created_at'));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/events?date={{date}}",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "events"
+                  ],
+                  "query": [
+                    {
+                      "key": "date",
+                      "value": "{{date}}",
+                      "description": "YYYY-MM-DD, ngày theo giờ Việt Nam"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": [\n    {\n      \"id\": 10,\n      \"device_id\": \"esp32_001\",\n      \"event_id\": \"4b5494d2-5518-4c9d-a60c-ae036179a413\",\n      \"source\": \"hardware\",\n      \"boot_id\": \"boot-001\",\n      \"uptime_ms\": 25000,\n      \"svm_peak\": 3.42,\n      \"pitch_angle\": 68,\n      \"is_resolved\": false,\n      \"is_synced\": false,\n      \"occurred_at\": null,\n      \"received_at\": \"2026-12-18T09:22:23.480Z\",\n      \"created_at\": \"2026-12-18T09:22:23.485Z\"\n    }\n  ],\n  \"meta\": {\n    \"date\": \"2026-12-18\",\n    \"time_zone\": \"Asia/Ho_Chi_Minh\"\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "GET /api/events — 400 INVALID_DATE",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/events?date=2026-02-30",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "events"
+              ],
+              "query": [
+                {
+                  "key": "date",
+                  "value": "2026-02-30"
+                }
+              ]
+            },
+            "description": "Ca lỗi: 30/02 không phải ngày có thật."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 400', () => pm.response.to.have.status(400));",
+                  "pm.test('JSON error envelope', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body).to.have.property('error');",
+                  "    pm.expect(body.error.code).to.be.a('string');",
+                  "    pm.expect(body.error.message).to.be.a('string');",
+                  "    pm.expect(body.error.code).to.eql('INVALID_DATE');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "400 INVALID_DATE",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/events?date=2026-02-30",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "events"
+                  ],
+                  "query": [
+                    {
+                      "key": "date",
+                      "value": "2026-02-30"
+                    }
+                  ]
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"INVALID_DATE\",\n    \"message\": \"date phải là ngày hợp lệ dạng YYYY-MM-DD.\"\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "POST /api/events/:id/resolve",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/events/{{eventId}}/resolve",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "events",
+                "{{eventId}}",
+                "resolve"
+              ]
+            },
+            "description": "Đặt is_resolved = true, không xóa sự kiện, không cần body. Idempotent: gọi lại vẫn 200 với meta.already_resolved = true. :id là khóa SERIAL (trường id), không phải event_id của thiết bị."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('resolved event', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.data.is_resolved).to.eql(true);",
+                  "    pm.expect(body.data.id).to.eql(Number(pm.collectionVariables.get('eventId')));",
+                  "    pm.expect(body.meta.already_resolved).to.be.a('boolean');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "200 OK (lần đầu)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/events/{{eventId}}/resolve",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "events",
+                    "{{eventId}}",
+                    "resolve"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": {\n    \"id\": 10,\n    \"device_id\": \"esp32_001\",\n    \"event_id\": \"4b5494d2-5518-4c9d-a60c-ae036179a413\",\n    \"source\": \"hardware\",\n    \"boot_id\": \"boot-001\",\n    \"uptime_ms\": 25000,\n    \"svm_peak\": 3.42,\n    \"pitch_angle\": 68,\n    \"is_resolved\": true,\n    \"is_synced\": false,\n    \"occurred_at\": null,\n    \"received_at\": \"2026-12-18T09:22:23.480Z\",\n    \"created_at\": \"2026-12-18T09:22:23.485Z\"\n  },\n  \"meta\": {\n    \"already_resolved\": false\n  }\n}"
+            },
+            {
+              "name": "200 OK (gọi lại)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/events/{{eventId}}/resolve",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "events",
+                    "{{eventId}}",
+                    "resolve"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": {\n    \"id\": 10,\n    \"device_id\": \"esp32_001\",\n    \"event_id\": \"4b5494d2-5518-4c9d-a60c-ae036179a413\",\n    \"source\": \"hardware\",\n    \"boot_id\": \"boot-001\",\n    \"uptime_ms\": 25000,\n    \"svm_peak\": 3.42,\n    \"pitch_angle\": 68,\n    \"is_resolved\": true,\n    \"is_synced\": false,\n    \"occurred_at\": null,\n    \"received_at\": \"2026-12-18T09:22:23.480Z\",\n    \"created_at\": \"2026-12-18T09:22:23.485Z\"\n  },\n  \"meta\": {\n    \"already_resolved\": true\n  }\n}"
+            },
+            {
+              "name": "404 EVENT_NOT_FOUND",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/events/{{eventId}}/resolve",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "events",
+                    "{{eventId}}",
+                    "resolve"
+                  ]
+                }
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"EVENT_NOT_FOUND\",\n    \"message\": \"Không tìm thấy sự kiện.\"\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "POST /api/events/:id/resolve — 400 INVALID_EVENT_ID",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/events/abc/resolve",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "events",
+                "abc",
+                "resolve"
+              ]
+            },
+            "description": "Ca lỗi: id không phải số nguyên dương ≤ 2147483647."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 400', () => pm.response.to.have.status(400));",
+                  "pm.test('JSON error envelope', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body).to.have.property('error');",
+                  "    pm.expect(body.error.code).to.be.a('string');",
+                  "    pm.expect(body.error.message).to.be.a('string');",
+                  "    pm.expect(body.error.code).to.eql('INVALID_EVENT_ID');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "400 INVALID_EVENT_ID",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/events/abc/resolve",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "events",
+                    "abc",
+                    "resolve"
+                  ]
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"INVALID_EVENT_ID\",\n    \"message\": \"id sự kiện phải là số nguyên dương.\"\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "POST /api/events/:id/resolve — 404 EVENT_NOT_FOUND",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/events/2147483647/resolve",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "events",
+                "2147483647",
+                "resolve"
+              ]
+            },
+            "description": "Ca lỗi: id hợp lệ nhưng không có sự kiện (giả định CSDL chưa tới id 2147483647)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 404', () => pm.response.to.have.status(404));",
+                  "pm.test('JSON error envelope', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body).to.have.property('error');",
+                  "    pm.expect(body.error.code).to.be.a('string');",
+                  "    pm.expect(body.error.message).to.be.a('string');",
+                  "    pm.expect(body.error.code).to.eql('EVENT_NOT_FOUND');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "404 EVENT_NOT_FOUND",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/events/2147483647/resolve",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "events",
+                    "2147483647",
+                    "resolve"
+                  ]
+                }
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"EVENT_NOT_FOUND\",\n    \"message\": \"Không tìm thấy sự kiện.\"\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "POST /api/events/:id/resolve — 400 INVALID_JSON",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{not json",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/events/{{eventId}}/resolve",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "events",
+                "{{eventId}}",
+                "resolve"
+              ]
+            },
+            "description": "Ca lỗi: body application/json không hợp lệ (body là tùy chọn, nhưng nếu gửi thì phải hợp lệ)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 400', () => pm.response.to.have.status(400));",
+                  "pm.test('JSON error envelope', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body).to.have.property('error');",
+                  "    pm.expect(body.error.code).to.be.a('string');",
+                  "    pm.expect(body.error.message).to.be.a('string');",
+                  "    pm.expect(body.error.code).to.eql('INVALID_JSON');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "400 INVALID_JSON",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{not json",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/events/{{eventId}}/resolve",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "events",
+                    "{{eventId}}",
+                    "resolve"
+                  ]
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"INVALID_JSON\",\n    \"message\": \"Body không phải JSON hợp lệ.\"\n  }\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "SP3-BE-02 — Lệnh downlink",
+      "description": "SP3-BE-02. POST trả 202 khi backend đang kết nối MQTT broker; không có broker thì 503 MQTT_UNAVAILABLE. Hợp đồng chi tiết: docs/API_DOCUMENTATION.md.",
+      "item": [
+        {
+          "name": "POST /api/devices/:id/command — CANCEL_ALARM",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"action\": \"CANCEL_ALARM\",\n  \"params\": {}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/devices/{{deviceId}}/command",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "devices",
+                "{{deviceId}}",
+                "command"
+              ]
+            },
+            "description": "SP3-BE-02. Ghi command_logs (PENDING) rồi publish QoS 1 lên fallguard/v1/devices/{id}/commands; 202 khi broker PUBACK (SENT). Thiết bị đã làm hay chưa: xem GET /api/devices/:id/commands."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 202', () => pm.response.to.have.status(202));",
+                  "pm.test('command shape', () => {",
+                  "    const c = pm.response.json().data;",
+                  "    pm.expect(c).to.include.keys('command_id', 'device_id', 'action', 'params', 'status', 'reason', 'created_at', 'expires_at', 'sent_at', 'acked_at');",
+                  "    pm.expect(c.action).to.eql('CANCEL_ALARM');",
+                  "    pm.expect(['SENT', 'PENDING']).to.include(c.status);",
+                  "    pm.expect(c.command_id).to.match(/^[0-9a-f-]{36}$/);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "202 Accepted",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"action\": \"CANCEL_ALARM\",\n  \"params\": {}\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/devices/{{deviceId}}/command",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "devices",
+                    "{{deviceId}}",
+                    "command"
+                  ]
+                }
+              },
+              "status": "Accepted",
+              "code": 202,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": {\n    \"command_id\": \"577da507-b54f-4d9e-b8e9-cd5a0eabb1d0\",\n    \"device_id\": \"esp32_001\",\n    \"action\": \"CANCEL_ALARM\",\n    \"params\": {},\n    \"status\": \"SENT\",\n    \"reason\": null,\n    \"created_at\": \"2026-12-19T10:00:00.000Z\",\n    \"expires_at\": \"2026-12-19T10:01:00.000Z\",\n    \"sent_at\": \"2026-12-19T10:00:00.015Z\",\n    \"acked_at\": null\n  }\n}"
+            },
+            {
+              "name": "404 DEVICE_NOT_FOUND",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"action\": \"CANCEL_ALARM\",\n  \"params\": {}\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/devices/{{deviceId}}/command",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "devices",
+                    "{{deviceId}}",
+                    "command"
+                  ]
+                }
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"DEVICE_NOT_FOUND\",\n    \"message\": \"Không tìm thấy thiết bị.\"\n  }\n}"
+            },
+            {
+              "name": "503 MQTT_UNAVAILABLE",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"action\": \"CANCEL_ALARM\",\n  \"params\": {}\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/devices/{{deviceId}}/command",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "devices",
+                    "{{deviceId}}",
+                    "command"
+                  ]
+                }
+              },
+              "status": "Service Unavailable",
+              "code": 503,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"MQTT_UNAVAILABLE\",\n    \"message\": \"Không gửi được lệnh tới MQTT broker, vui lòng thử lại sau.\"\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "POST /api/devices/:id/command — FIND_DEVICE",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"action\": \"FIND_DEVICE\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/devices/{{deviceId}}/command",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "devices",
+                "{{deviceId}}",
+                "command"
+              ]
+            },
+            "description": "SP3-BE-02. Ghi command_logs (PENDING) rồi publish QoS 1 lên fallguard/v1/devices/{id}/commands; 202 khi broker PUBACK (SENT). Thiết bị đã làm hay chưa: xem GET /api/devices/:id/commands."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 202', () => pm.response.to.have.status(202));",
+                  "pm.test('command shape', () => {",
+                  "    const c = pm.response.json().data;",
+                  "    pm.expect(c).to.include.keys('command_id', 'device_id', 'action', 'params', 'status', 'reason', 'created_at', 'expires_at', 'sent_at', 'acked_at');",
+                  "    pm.expect(c.action).to.eql('FIND_DEVICE');",
+                  "    pm.expect(['SENT', 'PENDING']).to.include(c.status);",
+                  "    pm.expect(c.command_id).to.match(/^[0-9a-f-]{36}$/);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "202 Accepted",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"action\": \"FIND_DEVICE\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/devices/{{deviceId}}/command",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "devices",
+                    "{{deviceId}}",
+                    "command"
+                  ]
+                }
+              },
+              "status": "Accepted",
+              "code": 202,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": {\n    \"command_id\": \"577da507-b54f-4d9e-b8e9-cd5a0eabb1d0\",\n    \"device_id\": \"esp32_001\",\n    \"action\": \"FIND_DEVICE\",\n    \"params\": {},\n    \"status\": \"SENT\",\n    \"reason\": null,\n    \"created_at\": \"2026-12-19T10:00:00.000Z\",\n    \"expires_at\": \"2026-12-19T10:01:00.000Z\",\n    \"sent_at\": \"2026-12-19T10:00:00.015Z\",\n    \"acked_at\": null\n  }\n}"
+            },
+            {
+              "name": "404 DEVICE_NOT_FOUND",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"action\": \"FIND_DEVICE\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/devices/{{deviceId}}/command",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "devices",
+                    "{{deviceId}}",
+                    "command"
+                  ]
+                }
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"DEVICE_NOT_FOUND\",\n    \"message\": \"Không tìm thấy thiết bị.\"\n  }\n}"
+            },
+            {
+              "name": "503 MQTT_UNAVAILABLE",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"action\": \"FIND_DEVICE\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/devices/{{deviceId}}/command",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "devices",
+                    "{{deviceId}}",
+                    "command"
+                  ]
+                }
+              },
+              "status": "Service Unavailable",
+              "code": 503,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"MQTT_UNAVAILABLE\",\n    \"message\": \"Không gửi được lệnh tới MQTT broker, vui lòng thử lại sau.\"\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "POST /api/devices/:id/command — CONFIG_THRESHOLD",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"action\": \"CONFIG_THRESHOLD\",\n  \"params\": {\n    \"impact_g\": 3\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/devices/{{deviceId}}/command",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "devices",
+                "{{deviceId}}",
+                "command"
+              ]
+            },
+            "description": "SP3-BE-02. Ghi command_logs (PENDING) rồi publish QoS 1 lên fallguard/v1/devices/{id}/commands; 202 khi broker PUBACK (SENT). Thiết bị đã làm hay chưa: xem GET /api/devices/:id/commands."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 202', () => pm.response.to.have.status(202));",
+                  "pm.test('command shape', () => {",
+                  "    const c = pm.response.json().data;",
+                  "    pm.expect(c).to.include.keys('command_id', 'device_id', 'action', 'params', 'status', 'reason', 'created_at', 'expires_at', 'sent_at', 'acked_at');",
+                  "    pm.expect(c.action).to.eql('CONFIG_THRESHOLD');",
+                  "    pm.expect(['SENT', 'PENDING']).to.include(c.status);",
+                  "    pm.expect(c.command_id).to.match(/^[0-9a-f-]{36}$/);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "202 Accepted",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"action\": \"CONFIG_THRESHOLD\",\n  \"params\": {\n    \"impact_g\": 3\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/devices/{{deviceId}}/command",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "devices",
+                    "{{deviceId}}",
+                    "command"
+                  ]
+                }
+              },
+              "status": "Accepted",
+              "code": 202,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": {\n    \"command_id\": \"577da507-b54f-4d9e-b8e9-cd5a0eabb1d0\",\n    \"device_id\": \"esp32_001\",\n    \"action\": \"CONFIG_THRESHOLD\",\n    \"params\": {\n      \"impact_g\": 3\n    },\n    \"status\": \"SENT\",\n    \"reason\": null,\n    \"created_at\": \"2026-12-19T10:00:00.000Z\",\n    \"expires_at\": \"2026-12-19T10:01:00.000Z\",\n    \"sent_at\": \"2026-12-19T10:00:00.015Z\",\n    \"acked_at\": null\n  }\n}"
+            },
+            {
+              "name": "404 DEVICE_NOT_FOUND",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"action\": \"CONFIG_THRESHOLD\",\n  \"params\": {\n    \"impact_g\": 3\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/devices/{{deviceId}}/command",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "devices",
+                    "{{deviceId}}",
+                    "command"
+                  ]
+                }
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"DEVICE_NOT_FOUND\",\n    \"message\": \"Không tìm thấy thiết bị.\"\n  }\n}"
+            },
+            {
+              "name": "503 MQTT_UNAVAILABLE",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"action\": \"CONFIG_THRESHOLD\",\n  \"params\": {\n    \"impact_g\": 3\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/devices/{{deviceId}}/command",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "devices",
+                    "{{deviceId}}",
+                    "command"
+                  ]
+                }
+              },
+              "status": "Service Unavailable",
+              "code": 503,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"MQTT_UNAVAILABLE\",\n    \"message\": \"Không gửi được lệnh tới MQTT broker, vui lòng thử lại sau.\"\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "POST /api/devices/:id/command — 400 INVALID_ACTION",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"action\": \"REBOOT\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/devices/{{deviceId}}/command",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "devices",
+                "{{deviceId}}",
+                "command"
+              ]
+            },
+            "description": "Ca lỗi: action ngoài whitelist."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 400', () => pm.response.to.have.status(400));",
+                  "pm.test('JSON error envelope', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body).to.have.property('error');",
+                  "    pm.expect(body.error.code).to.be.a('string');",
+                  "    pm.expect(body.error.message).to.be.a('string');",
+                  "    pm.expect(body.error.code).to.eql('INVALID_ACTION');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "400 INVALID_ACTION",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"action\": \"REBOOT\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/devices/{{deviceId}}/command",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "devices",
+                    "{{deviceId}}",
+                    "command"
+                  ]
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"INVALID_ACTION\",\n    \"message\": \"action phải là CANCEL_ALARM, FIND_DEVICE hoặc CONFIG_THRESHOLD.\"\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "POST /api/devices/:id/command — 400 INVALID_PARAMS",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"action\": \"CONFIG_THRESHOLD\",\n  \"params\": {\n    \"impact_g\": 99\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/devices/{{deviceId}}/command",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "devices",
+                "{{deviceId}}",
+                "command"
+              ]
+            },
+            "description": "Ca lỗi: impact_g ngoài khoảng 1,5 – 7,5 g."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 400', () => pm.response.to.have.status(400));",
+                  "pm.test('JSON error envelope', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body).to.have.property('error');",
+                  "    pm.expect(body.error.code).to.be.a('string');",
+                  "    pm.expect(body.error.message).to.be.a('string');",
+                  "    pm.expect(body.error.code).to.eql('INVALID_PARAMS');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "400 INVALID_PARAMS",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"action\": \"CONFIG_THRESHOLD\",\n  \"params\": {\n    \"impact_g\": 99\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/devices/{{deviceId}}/command",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "devices",
+                    "{{deviceId}}",
+                    "command"
+                  ]
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"INVALID_PARAMS\",\n    \"message\": \"impact_g phải là số từ 1.5 đến 7.5.\"\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "GET /api/devices/:id/commands",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/devices/{{deviceId}}/commands",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "devices",
+                "{{deviceId}}",
+                "commands"
+              ]
+            },
+            "description": "SP3-BE-02. 20 lệnh gần nhất, mới → cũ. PENDING/SENT quá expires_at được chuyển TIMEOUT khi đọc."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('history shape', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.data).to.be.an('array');",
+                  "    pm.expect(body.meta).to.eql({ device_id: pm.collectionVariables.get('deviceId'), limit: 20 });",
+                  "    body.data.forEach(c => pm.expect(['PENDING', 'SENT', 'ACKED', 'REJECTED', 'FAILED', 'TIMEOUT']).to.include(c.status));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/devices/{{deviceId}}/commands",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "devices",
+                    "{{deviceId}}",
+                    "commands"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": [\n    {\n      \"command_id\": \"577da507-b54f-4d9e-b8e9-cd5a0eabb1d0\",\n      \"device_id\": \"esp32_001\",\n      \"action\": \"FIND_DEVICE\",\n      \"params\": {},\n      \"status\": \"ACKED\",\n      \"reason\": null,\n      \"created_at\": \"2026-12-19T10:00:00.000Z\",\n      \"expires_at\": \"2026-12-19T10:01:00.000Z\",\n      \"sent_at\": \"2026-12-19T10:00:00.015Z\",\n      \"acked_at\": \"2026-12-19T10:00:00.420Z\"\n    }\n  ],\n  \"meta\": {\n    \"device_id\": \"esp32_001\",\n    \"limit\": 20\n  }\n}"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "deviceId",
+      "value": "esp32_001"
+    },
+    {
+      "key": "eventId",
+      "value": "1"
+    },
+    {
+      "key": "date",
+      "value": "2026-12-18"
+    }
+  ]
+}

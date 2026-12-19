@@ -461,3 +461,82 @@ Giới hạn còn lại:
 - Nút không gửi `CANCEL_ALARM` xuống thiết bị (SP3-BE-02).
 
 Không tự đánh dấu nghiệm thu reviewer hoặc hoàn thành Spiral 3.
+
+## SP4-BE-01 (chuẩn bị) — 19/12/2026
+
+**Chưa thực hiện bất kỳ phép đo độ trễ đầu cuối thật nào.** Phần cứng (mốc A0/A1) và dashboard (mốc C) chưa sẵn sàng. `docs/LATENCY_TEST_RESULTS.xlsx` **không bị sửa**. Lượt này chỉ chuẩn bị công cụ và tài liệu.
+
+Base: `main` (`8e09b1c`). Nhánh `feat/sp4-be01-latency-tooling`, nối tiếp SP3-BE-01 và SP3-BE-02.
+
+Đã thêm:
+
+- Postman collection v2.1 [`postman/FallGuard.postman_collection.json`](postman/FallGuard.postman_collection.json) và environment chỉ có `baseUrl`.
+  - Có 11 request cho 4 endpoint trên `main`, gồm các ca lỗi 400/404, response mẫu và test script.
+  - Thư mục SP3-BE-02 có 6 request lệnh downlink.
+  - Backend chưa có endpoint health.
+- Mốc B opt-in [`backend/services/latencyLog.js`](../backend/services/latencyLog.js):
+  - `LATENCY_LOG=1` ghi JSONL các mốc `B`, `D`, `B_emit` với `event_id`, `device_id`, `source`, `t_ms` (epoch ms) và `mono_ms`;
+  - `LATENCY_LOG_FILE` ghi ra tệp;
+  - `alertIngest.js` thêm 3 lời gọi `latency.mark`, mặc định no-op; `server.js` chỉ đổi 4 dòng (3 thêm, 1 sửa).
+- [`backend/scripts/latency_report.js`](../backend/scripts/latency_report.js) (`npm run latency:report`):
+  - ghép log A0/A1, B, C theo `event_id`;
+  - tính n/mean/p50/p95/max cho A1→B, B→C, A1→C, A0→C, A0→A1, B→B_emit;
+  - báo thiếu mốc và lưu ý đồng hồ;
+  - xuất CSV.
+
+  Dữ liệu mẫu trong `backend/test/fixtures/latency/` là **tổng hợp (synthetic)**.
+- Tài liệu [LATENCY_TOOLING.md](LATENCY_TOOLING.md), liên kết từ [LATENCY_TEST_PLAN.md](LATENCY_TEST_PLAN.md) và mục Postman trong [API_DOCUMENTATION.md](API_DOCUMENTATION.md).
+
+Môi trường: container Linux, Node.js **22.23.5**. PostgreSQL **16** cài sẵn trong container (không phải 17 như Compose), cluster tạm trên `127.0.0.1:55433` với `timezone=Asia/Ho_Chi_Minh`, nạp `database/schema.sql` hiện tại. Mật khẩu ngẫu nhiên, không ghi vào repo; cluster được xóa sau khi chạy.
+
+Đã chạy thực tế:
+
+- `npm ci` rồi `npm test`: **61/61 pass**, gồm 47 test cũ, 6 test mới `latencyLog.test.js` và 8 test mới `latencyReport.test.js`.
+  - `latencyLog.test.js` kiểm tra:
+    - tắt mặc định thì không ghi gì và không mở tệp;
+    - định dạng dòng console và tệp;
+    - thứ tự B → D → emit → B_emit, và B dùng đúng thời điểm `received_at`;
+    - alert trùng thì không có B_emit;
+    - payload sai hoặc retained thì không ghi mốc.
+  - `latencyReport.test.js` kiểm tra:
+    - percentile nearest-rank;
+    - ghép theo `event_id`, lấy mốc sớm nhất và hiệu chỉnh offset;
+    - không trộn `mono_ms` giữa hai máy hoặc khác `boot_id`;
+    - cờ khoảng âm;
+    - lọc `source`;
+    - CSV và CLI.
+- `node -e` parse cả hai tệp Postman: OK.
+- `npx -y newman@6` (6.2.3), thư mục Devices + Events: **11 request, 22 assertion, 0 fail**.
+  - Server tạm dùng `createApiRouter` thật của `main` với **CSDL giả lập trong bộ nhớ**, không phải PostgreSQL.
+- Thư mục SP3-BE-02: **6 request, 12 assertion, 0 fail**.
+  - Chạy với router của SP3-BE-02 (worktree tạm, đã xóa), CSDL giả lập và command service giả lập; không có MQTT broker.
+- `node --test test/alert.integration.js` trên PostgreSQL 16 tạm: **5/5 pass** cả hai lần.
+  - Không đặt `LATENCY_LOG`: không có dòng `[Latency]` nào.
+  - `LATENCY_LOG=1` + `LATENCY_LOG_FILE`: 100 dòng JSONL gồm 34 B, 34 D (2 dòng `duplicate`) và 32 B_emit, khớp với các alert hợp lệ, alert trùng và alert retained/sai của bài test.
+- `latency_report.js` đọc được tệp trên: 32 sự kiện, tất cả được báo thiếu A0/A1/C như mong đợi.
+  - Đây chỉ là kiểm tra công cụ trên loopback với peer MQTT giả lập. **Không phải số liệu độ trễ đầu cuối và không được dùng làm kết quả.**
+
+Chạy lại sau khi nối tiếp SP3-BE-02 và SP3-BE-01, Node 22.23.4, PostgreSQL 17 (`postgres:17-alpine`, container tạm đã xóa):
+
+- `npm test`: **104/104 pass**.
+- `alert.integration.js` **6/6** cả khi tắt và bật `LATENCY_LOG=1`. Tệp log có 100 dòng: B=34, D=34, B_emit=32, giống lần chạy trên PostgreSQL 16.
+- `command.integration.js` 6/6, `api.integration.js` 6/6, `heartbeat.integration.js` 1/1.
+- `npx -y newman@6`, **toàn bộ collection: 17 request, 34 assertion, 0 fail**.
+  - Chạy với `server.js` thật, PostgreSQL 17 (seed 1 thiết bị `esp32_001`, 1 telemetry, 1 sự kiện ngày 2026-12-18) và Mosquitto 2.1.2 thật trong container tạm.
+  - Broker cho phép anonymous, không có ACL hay TLS.
+  - Thư mục Events resolve sự kiện lần đầu rồi mới kiểm tra `already_resolved`, nên mỗi lần chạy lại cần seed sự kiện chưa xử lý.
+
+Chưa chạy:
+
+- Mosquitto với ACL/TLS của dự án khi chạy Postman;
+- ESP thật, dashboard thật;
+- đo 30 lần A1→C, A0→C;
+- đo sai số đồng hồ.
+
+Việc còn lại cho phép đo thật:
+
+- Tiến (firmware): in mốc A0/A1 theo định dạng trong [LATENCY_TOOLING.md](LATENCY_TOOLING.md#mốc-a0a1--firmware-tiến), có `event_id` của alert, `t_ms` sau NTP và `millis()`. Lưu log Serial và offset đồng hồ.
+- Đăng (dashboard): ghi mốc C sau khi modal hiển thị, theo đoạn mã đề xuất. Xuất JSONL và offset đồng hồ máy trình duyệt.
+- Chính (backend): chạy backend với `LATENCY_LOG=1`, đo offset đồng hồ máy chủ, chạy report với `--source hardware` sau ít nhất 30 lần online, rồi dán `events.csv`/`summary.csv` vào xlsx.
+
+Không tự đánh dấu hoàn thành SP4-BE-01.
