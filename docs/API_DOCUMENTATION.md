@@ -64,7 +64,7 @@ curl.exe -s http://127.0.0.1:5000/api/devices
 }
 ```
 
-- `status` được tính khi đọc: `ONLINE` chỉ khi cột `status = 'ONLINE'` **và** `last_seen` cách hiện tại dưới 15 giây (cùng ngưỡng với heartbeat). Như vậy bản ghi ONLINE cũ không bị báo nhầm là đang online khi heartbeat tắt hoặc chưa kịp quét.
+- `status` được tính khi đọc: `ONLINE` chỉ khi cột `status = 'ONLINE'` **và** `last_seen` cách hiện tại dưới 13 giây (cùng ngưỡng với heartbeat). Khi backend nhận được LWT hợp lệ, cột trạng thái chuyển `OFFLINE` ngay khi ghi xong.
 - `last_seen` có thể `null`. Danh sách rỗng trả `{"data": []}`.
 - **Giới hạn:** chưa có luồng nào cập nhật `battery_level`. Heartbeat tạo thiết bị mới với giá trị mặc định của schema là **100**, nên con số này chưa phải phần trăm pin đo được cho đến khi telemetry ingest ghi cột này.
 

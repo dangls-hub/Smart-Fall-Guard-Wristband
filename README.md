@@ -2,7 +2,7 @@
 
 Dự án Bài tập lớn IoT — Nhóm 4, GEHIHI. Kế hoạch triển khai: 01/11–30/11/2026.
 
-> **Tiến độ 19/12/2026: chưa có bản chạy đầu-cuối.** Express đã nhận JSON từ Mosquitto thật và PostgreSQL helper đã được kiểm thử local. Spiral 2 bổ sung quy trình thiết lập MQTT qua TLS, heartbeat thiết bị lưu vào PostgreSQL và REST API đọc thiết bị/telemetry/sự kiện từ PostgreSQL (SP2-BE-02), luồng nhận cảnh báo ngã MQTT → PostgreSQL → event_ack → Socket.io (SP2-BE-01, kiểm thử với alert mô phỏng). Spiral 3 có API lệnh downlink `POST /api/devices/:id/command` → MQTT `commands` → `command_ack` (SP3-BE-02, chưa có firmware xử lý lệnh) và gửi cảnh báo Telegram (kèm nút đã hỗ trợ/báo nhầm) cùng Email cho sự kiện ngã mới ([SP3-BE-01](docs/WEBHOOK_ALERTS.md), mới kiểm thử với Bot API/SMTP giả, chưa gửi thật). Backend nhận telemetry MQTT, lưu `telemetry_logs` và phát Socket.io `TELEMETRY_UPDATE`; lưu lượt chạy Virtual Simulator (`POST /api/simulator/runs`); `npm run demo:device -- --fall` giả lập vòng tay qua MQTT thật để demo không cần phần cứng ([REALTIME_ALERTS.md](docs/REALTIME_ALERTS.md#demo-không-cần-phần-cứng)). Firmware chính và gửi bù offline vẫn chưa có triển khai. Dashboard đã nối Socket.io (biểu đồ, modal khẩn cấp), simulator và lệnh downlink. Chưa đo độ chính xác, độ trễ đầu-cuối hoặc thời lượng pin. Xem [báo cáo hạ tầng](docs/INFRA_TEST_REPORT.md) để biết phạm vi kiểm chứng.
+> **Tiến độ 19/12/2026.** `main` đã có REST API, ingest cảnh báo MQTT → PostgreSQL → Socket.io, downlink, tích hợp Telegram/email và dashboard có modal cảnh báo, biểu đồ realtime, simulator chạy trong trình duyệt. Backend nhận telemetry MQTT, lưu `telemetry_logs` và phát Socket.io `TELEMETRY_UPDATE`; lưu lượt chạy Virtual Simulator (`POST /api/simulator/runs`); `npm run demo:device -- --fall` giả lập vòng tay qua MQTT thật để demo không cần phần cứng ([REALTIME_ALERTS.md](docs/REALTIME_ALERTS.md#demo-không-cần-phần-cứng)). Firmware ESP8266 chính và gửi bù offline còn chờ triển khai. Chưa nghiệm thu toàn tuyến trên vòng tay. Xem [tiến độ và thứ tự triển khai](docs/PROJECT_STATUS.md).
 
 ## 1. Kiến trúc mục tiêu
 
@@ -81,7 +81,7 @@ TP4056 không có power path: ngắt tải khi sạc. Tắt công tắc pin và 
 
 Với pin 300 mAh, chạy 24 giờ đòi hỏi dòng trung bình lý tưởng ≤12,5 mA trước tổn hao và dung lượng dự phòng. Ước tính 3–3,5 giờ trong BOM chưa phải kết quả đo. Không suy ra thời lượng thực từ dòng deep sleep khi thiết bị cần lấy mẫu liên tục.
 
-Các báo cáo [pin](docs/BATTERY_BENCHMARK_REPORT.md), [hạ tầng](docs/INFRA_TEST_REPORT.md) và [50 ca thử](docs/TEST_CASES_50_FALLS.md) là mẫu ghi nhận. hardware_schematic.png/.pdf đã có bản vẽ nguồn ESP8266; đây là thiết kế, chưa chứng minh mạch thật chạy. ui_wireframe.png và LATENCY_TEST_RESULTS.xlsx hiện rỗng. Xem [quy trình đo độ trễ](docs/LATENCY_TEST_PLAN.md).
+Xem [bằng chứng thử hạ tầng](docs/INFRA_TEST_REPORT.md), [mẫu đo pin](docs/BATTERY_BENCHMARK_REPORT.md) và [kế hoạch 50 ca thử](docs/TEST_CASES_50_FALLS.md). Repo có sơ đồ ESP8266 và [wireframe dashboard](docs/ui_wireframe.png). `LATENCY_TEST_RESULTS.xlsx` đang là tệp rỗng. Xem [quy trình đo độ trễ](docs/LATENCY_TEST_PLAN.md).
 
 ## 5. Thiết lập môi trường phát triển
 
@@ -124,9 +124,9 @@ Pop-Location
 
 Backend subscribe `fallguard/v1/devices/+/+` và log topic cùng JSON đã parse; JSON lỗi được bỏ qua. Broker tạm ngừng không làm HTTP ngừng phục vụ. Backend yêu cầu đủ MQTT_HOST/PORT/PROTOCOL/USERNAME/PASSWORD; cấu hình sai báo lỗi trước khi mở HTTP. Với `mqtts`, MQTT_CA_PATH bắt buộc, đường dẫn tương đối tính từ gốc repo và chứng chỉ vẫn được xác minh. Ctrl+C/SIGTERM đóng HTTP và MQTT, tối đa 5 giây rồi buộc thoát nếu bị kẹt.
 
-Với `.env` đã có, thêm `HEARTBEAT_ENABLED=true` để ghi heartbeat vào PostgreSQL. Thiết bị gửi trạng thái ONLINE mỗi 5 giây lên topic `fallguard/v1/devices/{device_id}/status`. Backend ghi `last_seen` theo thời gian nhận và quét thiết bị quá hạn mỗi 5 giây. Ngưỡng không hoạt động 15 giây cộng thêm tối đa một chu kỳ quét trong điều kiện bình thường.
+Với `.env` đã có, thêm `HEARTBEAT_ENABLED=true` để nhận heartbeat và LWT. Thiết bị gửi ONLINE mỗi 5 giây lên `fallguard/v1/devices/{device_id}/status`. Backend ghi `last_seen` theo thời điểm nhận và quét mỗi giây với ngưỡng 13 giây. LWT hợp lệ chuyển OFFLINE ngay khi broker chuyển tiếp. Xem [báo cáo kiểm thử hạ tầng](docs/INFRA_TEST_REPORT.md).
 
-Chạy `npm test` trong `backend` với Node.js 22. Xem [kiểm chứng SP1-BE-01 và cách publish mẫu](docs/VALIDATION.md#sp1-be-01--28102026). Luồng ingest telemetry/sự kiện ngã từ MQTT, ACK và cảnh báo chưa được triển khai. Trang React và sketch hiện tại cũng chưa tạo chức năng phát hiện ngã.
+Chạy `npm test` trong `backend` và `node --test test/*.test.js` trong `frontend` với Node.js 22. Xem [kiểm chứng SP1-BE-01 và cách publish mẫu](docs/VALIDATION.md#sp1-be-01--28102026). Dashboard nhận cảnh báo realtime khi backend lưu alert thành công. Xem [hướng dẫn frontend](frontend/README.md).
 
 SP2-BE-02 triển khai `GET /api/devices`, `GET /api/devices/:id/telemetry` (50 mẫu gần nhất), `GET /api/events` (sự kiện trong ngày theo giờ Việt Nam, tùy chọn `?date=YYYY-MM-DD`) và `POST /api/events/:id/resolve`. API đọc/ghi PostgreSQL thật qua pool dùng chung với heartbeat; khi CSDL chưa cấu hình hoặc không kết nối được, API trả JSON 503 nhưng HTTP/MQTT vẫn chạy. Sự kiện ngã được ghi bởi luồng ingest SP2-BE-01; telemetry chỉ có khi luồng ingest telemetry được triển khai; `battery_level` hiện là giá trị mặc định của schema. Xem [hợp đồng API](docs/API_DOCUMENTATION.md) và [kiểm chứng SP2-BE-02](docs/VALIDATION.md#sp2-be-02--18122026). Chạy thử trên PostgreSQL thật bằng `npm run test:api-postgres` với database thử dùng một lần.
 

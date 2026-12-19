@@ -2,11 +2,10 @@
 // Controller quản lý trạng thái vòng tay, dữ liệu telemetry và gửi lệnh Downlink qua MQTT
 const { sendError, withDatabase } = require('./httpErrors');
 const { parseCommand, MqttUnavailableError, HISTORY_LIMIT } = require('../services/commandService');
+const { STALE_SECONDS } = require('../../services/heartbeat_daemon');
 
 // Same device ID rule as the MQTT topic contract and services/heartbeat_daemon.js.
 const DEVICE_ID = /^[a-zA-Z0-9_-]{1,64}$/;
-// Matches heartbeat_daemon.js: a device is OFFLINE 15 s after its last heartbeat.
-const STALE_SECONDS = 15;
 const TELEMETRY_POINTS = 50;
 
 // devices.last_seen is TIMESTAMP without time zone written as UTC by the heartbeat daemon.

@@ -1,21 +1,21 @@
-# Frontend — Hải Đăng, Spiral 1 và 2
+# Frontend — Hải Đăng, Spiral 1–4
 
 Chạy Node 22, sao chép frontend/.env.example thành frontend/.env.local, chạy npm install rồi npm run dev trong frontend. VITE_BACKEND_URL phải khớp backend; CORS_ORIGIN phía backend phải cho phép origin của Vite. VITE_DEVICE_ID mặc định esp32_001 được giữ tương thích với dữ liệu cũ dù phần cứng đã chuyển ESP8266. VITE_CONTACT_PHONE là số người hỗ trợ tùy chọn.
 
 ## Phạm vi đã triển khai
 
-- SP1-FE-01/02: dashboard dark mode, sidebar, thẻ thiết bị, vùng biểu đồ và nhật ký; layout thu gọn ở 900/600 px. Trạng thái kết nối lấy từ Socket.io; chưa có API thiết bị nên pin/MAC/trạng thái thiết bị hiển thị chưa xác định.
+- SP1-FE-01/02: dashboard dark mode, sidebar, thẻ thiết bị, vùng biểu đồ và nhật ký; layout thu gọn ở 900/600 px. Trạng thái kết nối lấy từ Socket.io. Thẻ thiết bị chưa gọi `GET /api/devices`, nên pin, MAC và trạng thái thiết bị hiện vẫn là giá trị chờ dữ liệu.
 - SP2-FE-01: kết nối/reconnect Socket.io theo thiết bị, gom cập nhật theo requestAnimationFrame, giữ 20 mẫu, vẽ ax đỏ/ay xanh lá/az xanh dương/SVM vàng. Bỏ qua mẫu sai kiểu hoặc sai thiết bị; dọn socket và animation frame khi unmount.
 - SP2-FE-02: dialog toàn màn hình, focus trong dialog, viền đỏ chuyển động (tôn trọng reduced motion), âm báo Web Audio có nút bật/tắt khi autoplay bị chặn. Cảnh báo trùng event_id bị bỏ qua trong cửa sổ 100 sự kiện của phiên. Cảnh báo được xử lý lần lượt; chỉ đóng sau khi API resolve thành công. Liên kết gọi dùng số được cấu hình.
 
-## Hợp đồng Socket.io đề xuất, cần phối hợp backend
+## Hợp đồng Socket.io và REST API
 
-Backend main đã triển khai device:join và EMERGENCY_FALL_DETECTED theo docs/REALTIME_ALERTS.md. TELEMETRY_UPDATE vẫn cần phối hợp triển khai:
+Backend `main` đã triển khai `device:join` và `EMERGENCY_FALL_DETECTED`. `TELEMETRY_UPDATE` đang ở nhánh `feat/sp3-be-telemetry-simulator`.
 
 - Client emit device:join với chuỗi deviceId sau mỗi connect/reconnect. Backend phải xác thực/phân quyền trước khi cho vào phòng.
 - TELEMETRY_UPDATE: { device_id, ax, ay, az, svm }, các giá trị gia tốc là số hữu hạn, đơn vị g. Trục thời gian dùng lúc trình duyệt nhận mẫu.
-- EMERGENCY_FALL_DETECTED: { device_id, event_id, id?, svm_peak?, occurred_at? }. id là khóa database dùng resolve khi có; nếu thiếu, frontend gửi event_id. Backend cần thống nhất định danh route trước khi tích hợp.
-- POST /api/events/:id/resolve: HTTP 2xx mới được coi là thành công. Backend hiện chưa có route này; frontend giữ cảnh báo và hiển thị lỗi khi request thất bại. Trạng thái hỗ trợ chỉ lưu trong phiên frontend; lịch sử bền vững cần REST API.
+- `EMERGENCY_FALL_DETECTED` mang `id` là khóa số của PostgreSQL và `event_id` dùng để bỏ qua cảnh báo lặp trong phiên. Route resolve yêu cầu `id` dạng số.
+- `POST /api/events/:id/resolve` đã có trên `main` và ghi nhận xử lý vào PostgreSQL. Frontend giữ modal nếu request thất bại. Nhật ký trên UI hiện lấy từ phiên Socket.io và cần nối `GET /api/events` để xem lịch sử sau khi tải lại trang.
 
 ## Kiểm tra nghiệm thu còn cần
 
@@ -30,7 +30,7 @@ Kiểm tra triển khai: npm run build đã thành công với Vite 5.4.21; git 
 
 Simulator chạy độc lập trên trình duyệt, sinh 30 mẫu mỗi lượt cách nhau 200 ms. Bốn kịch bản chuyển động và checkbox mất mạng là năm kịch bản theo kế hoạch. Khi offline, tối đa 10 lượt được giữ trong RAM; khi đầy loại lượt cũ nhất. Mô phỏng không thực thi FSM hoặc chứng minh phát hiện ngã. Dữ liệu mang source=simulator và run_id; không được nhập chung với KPI phần cứng.
 
-Endpoint đề xuất POST /api/simulator/runs nhận { run_id, source: 'simulator', samples: [...] }; phải trả { run_id, status: 'STORED' } đúng ID trước khi frontend bỏ lượt đệm. Backend chưa có endpoint này; lỗi giữ lại dữ liệu. Khi thử lại, backend phải chống trùng run_id. Không mở endpoint này trong production khi chưa có xác thực/phân quyền và tách dữ liệu thử nghiệm.
+`POST /api/simulator/runs` nhận `{ run_id, source: 'simulator', samples: [...] }` và trả `{ run_id, status: 'STORED' }` đúng ID trước khi frontend bỏ lượt đệm. Endpoint và bảng `simulator_runs` đang ở nhánh `feat/sp3-be-telemetry-simulator`; trên `main`, upload lỗi và UI giữ dữ liệu trong RAM. Bản triển khai ở nhánh riêng chống trùng theo `run_id`.
 
 POST /api/devices/:id/command nhận { action: 'FIND_DEVICE', params: {} } hoặc { action: 'CONFIG_THRESHOLD', params: { impact_g: 2.8 } }. Frontend đọc response HTTP 202 dạng { data: { command_id: '...', status: '...' } }. Khoảng nhập impact_g 1,5–7,5 g khớp giới hạn backend; backend/firmware phải thống nhất và kiểm tra lại. Nhận command_id không có nghĩa thiết bị áp dụng. Hiệu ứng còi/rung thật cần ACK và phần cứng; chưa triển khai.
 

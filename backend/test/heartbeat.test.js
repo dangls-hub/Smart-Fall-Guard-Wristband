@@ -53,7 +53,7 @@ test('heartbeat sweep retries after a database failure and stops scheduling duri
     } });
     heartbeat.start();
     await new Promise(setImmediate);
-    t.mock.timers.tick(4999);
+    t.mock.timers.tick(999);
     assert.equal(attempts, 1);
     t.mock.timers.tick(1);
     await new Promise(setImmediate);
@@ -63,6 +63,20 @@ test('heartbeat sweep retries after a database failure and stops scheduling duri
     assert.equal(errors.length, 1);
     assert.doesNotMatch(errors[0], /password/);
     assert.ok(transitions.some(message => message.includes('esp32_001') && message.includes('OFFLINE')));
+});
+
+test('fresh LWT marks the device offline without refreshing last_seen', async () => {
+    const writes = [];
+    const heartbeat = createHeartbeat({ logger, db: { async query(sql, values) { writes.push({ sql, values }); } } });
+    const topic = 'fallguard/v1/devices/esp32_001/status';
+    const will = { device_id: 'esp32_001', status: 'OFFLINE', reason: 'UNEXPECTED_DISCONNECT' };
+    heartbeat.onMessage(topic, will, { retain: true });
+    heartbeat.onMessage(topic, will, { dup: true });
+    heartbeat.onMessage(topic, will, {});
+    await heartbeat.stop();
+    assert.equal(writes.length, 1);
+    assert.match(writes[0].sql, /SET status = 'OFFLINE'\s+WHERE/);
+    assert.equal(writes[0].values[0], 'esp32_001');
 });
 
 test('a pending device write retains the latest heartbeat receipt and drains on shutdown', async t => {

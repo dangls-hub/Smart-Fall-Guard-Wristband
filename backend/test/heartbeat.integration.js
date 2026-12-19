@@ -88,6 +88,6 @@ test('configured backend persists live MQTT status and expires it in PostgreSQL'
     assert.equal(row.status, 'OFFLINE');
     assert.equal(row.last_seen.getTime(), lastSeen, 'Expiration preserves the last received heartbeat');
     const elapsed = performance.now() - started;
-    assert.ok(elapsed >= 14_900, `Expired after ${Math.round(elapsed)}ms`);
+    assert.ok(elapsed >= 12_900 && elapsed <= 15_000, `Expired after ${Math.round(elapsed)}ms`);
     t.diagnostic(`Fresh MQTT heartbeat observed OFFLINE after ${Math.round(elapsed)}ms`);
 });

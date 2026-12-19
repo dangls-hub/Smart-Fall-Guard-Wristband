@@ -36,10 +36,13 @@ CREATE TABLE IF NOT EXISTS fall_events (
     boot_id VARCHAR(64),
     uptime_ms BIGINT,
     occurred_at TIMESTAMP,
-    received_at TIMESTAMP
+    received_at TIMESTAMP DEFAULT (CURRENT_TIMESTAMP AT TIME ZONE 'UTC')
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS fall_events_device_event_uq ON fall_events (device_id, event_id);
+
+CREATE INDEX IF NOT EXISTS telemetry_logs_device_created_idx
+    ON telemetry_logs (device_id, created_at DESC NULLS LAST, id DESC);
 
 CREATE TABLE IF NOT EXISTS command_logs (
     id SERIAL PRIMARY KEY,
