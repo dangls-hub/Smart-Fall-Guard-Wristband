@@ -1,9 +1,10 @@
 // [SP2-BE-01] Phụ trách: Nguyễn Hữu Chính
-// WebSocket Gateway (Socket.io) phát cảnh báo EMERGENCY_FALL_DETECTED tới Web Client theo phòng device_id.
+// WebSocket Gateway (Socket.io) phát EMERGENCY_FALL_DETECTED và TELEMETRY_UPDATE tới Web Client theo phòng device_id.
 const { Server } = require('socket.io');
 
 const DEVICE_ID = /^[a-zA-Z0-9_-]{1,64}$/;
 const FALL_EVENT = 'EMERGENCY_FALL_DETECTED';
+const TELEMETRY_EVENT = 'TELEMETRY_UPDATE';
 const MAX_ROOMS_PER_CLIENT = 50;
 
 const roomOf = deviceId => `device:${deviceId}`;
@@ -44,13 +45,18 @@ function createSocketGateway({ httpServer, corsOrigin, logger = console } = {}) 
         io.to(roomOf(event.device_id)).emit(FALL_EVENT, event);
     }
 
+    // Volatile: a client that is not ready simply misses one chart point instead of buffering.
+    function emitTelemetry(sample) {
+        io.to(roomOf(sample.device_id)).volatile.emit(TELEMETRY_EVENT, sample);
+    }
+
     // Disconnects clients so HTTP shutdown is not held open by WebSocket connections.
     function close() {
         io.disconnectSockets(true);
         return new Promise(resolve => io.close(() => resolve()));
     }
 
-    return { io, emitFall, close };
+    return { io, emitFall, emitTelemetry, close };
 }
 
-module.exports = { createSocketGateway, FALL_EVENT, roomOf };
+module.exports = { createSocketGateway, FALL_EVENT, TELEMETRY_EVENT, roomOf };

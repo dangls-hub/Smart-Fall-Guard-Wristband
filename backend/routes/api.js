@@ -1,14 +1,17 @@
 // [SP1-BE-02, SP2-BE-02, SP3-BE-02] Phụ trách: Nguyễn Hữu Chính
-// REST API đọc thiết bị/sự kiện từ PostgreSQL; lệnh downlink MQTT và lịch sử lệnh (SP3-BE-02).
+// REST API đọc thiết bị/sự kiện từ PostgreSQL; lệnh downlink MQTT và lịch sử lệnh (SP3-BE-02);
+// lưu lượt mô phỏng của Virtual Simulator.
 const express = require('express');
 const { createDeviceController } = require('../controllers/deviceController');
 const { createEventController } = require('../controllers/eventController');
+const { createSimulatorController } = require('../controllers/simulatorController');
 const { sendError } = require('../controllers/httpErrors');
 
 function createApiRouter({ db, commands, logger = console } = {}) {
     const router = express.Router();
     const devices = createDeviceController({ db, commands, logger });
     const events = createEventController({ db, logger });
+    const simulator = createSimulatorController({ db, logger });
 
     router.get('/devices', devices.listDevices);
     router.get('/devices/:id/telemetry', devices.getTelemetry);
@@ -16,6 +19,7 @@ function createApiRouter({ db, commands, logger = console } = {}) {
     router.get('/devices/:id/commands', devices.listCommands);
     router.get('/events', events.listEvents);
     router.post('/events/:id/resolve', events.resolveEvent);
+    router.post('/simulator/runs', simulator.storeRun);
     return router;
 }
 
