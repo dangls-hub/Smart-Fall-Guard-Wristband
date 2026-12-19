@@ -1,4 +1,6 @@
-﻿import { useState } from 'react';
+﻿import VirtualSimulator from './components/VirtualSimulator.jsx';
+import DeviceControls from './components/DeviceControls.jsx';
+import { useState } from 'react';
 import { Activity, BellRing, Cloud, LayoutDashboard, ShieldCheck } from 'lucide-react';
 import AlertHistoryTable from './components/AlertHistoryTable.jsx';
 import DeviceCard from './components/DeviceCard.jsx';
@@ -26,8 +28,9 @@ export default function App() {
         <div className="stat-card"><span>MẪU GIA TỐC</span><strong>{points.length}<em> / 20</em></strong><small>{points.length ? 'Cửa sổ dữ liệu gần nhất' : 'Chờ dữ liệu cảm biến'}</small></div>
       </section>
       <section className="content-grid"><DeviceCard deviceId={deviceId} /><TelemetryChartCard points={points} /></section>
-      <AlertHistoryTable alerts={alerts} resolved={resolved} />
+      <AlertHistoryTable alerts={alerts} resolved={resolved} /><DeviceControls deviceId={deviceId} /><VirtualSimulator deviceId={deviceId} />
     </main>
     {active && <EmergencyModal key={active.event_id} alert={active} onResolved={id => setResolved(ids => [...ids, id])} />}
   </div>;
 }
+
