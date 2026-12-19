@@ -1,6 +1,6 @@
-// [SP1-BE-01, SP2-BE-01, SP2-BE-02 & SP3-BE-02] Phụ trách: Nguyễn Hữu Chính
+// [SP1-BE-01, SP2-BE-01, SP2-BE-02, SP3-BE-01 & SP3-BE-02] Phụ trách: Nguyễn Hữu Chính
 // Express + MQTT transport, PostgreSQL-backed REST API, fall-alert ingest + Socket.io gateway,
-// downlink commands with command_ack and optional device heartbeat.
+// Telegram/Email fall notifications, downlink commands with command_ack and optional device heartbeat.
 const path = require('node:path');
 require('dotenv').config({ path: path.resolve(__dirname, '../.env') });
 const express = require('express');
@@ -10,12 +10,14 @@ const { createApiRouter, apiErrorHandler } = require('./routes/api');
 const { createAlertIngest } = require('./services/alertIngest');
 const { createCommandService } = require('./services/commandService');
 const { createSocketGateway } = require('./services/socketService');
+const { createWebhookAlert } = require('./services/webhookAlert');
 const { createDatabase } = require('../database/db_helper');
 const { createHeartbeat } = require('../services/heartbeat_daemon');
 
 const DB_KEYS = ['DB_HOST', 'DB_PORT', 'POSTGRES_DB', 'POSTGRES_USER', 'POSTGRES_PASSWORD'];
 
-function startServer({ env = process.env, logger = console, shutdownTimeoutMs = 5000 } = {}) {
+// webhookDeps: test-only overrides for the Telegram/Email senders (fetch, createTransport, ...).
+function startServer({ env = process.env, logger = console, shutdownTimeoutMs = 5000, webhookDeps = {} } = {}) {
     const app = express();
     const PORT = env.PORT || 5000;
     const HOST = env.HOST || '127.0.0.1';
@@ -36,10 +38,19 @@ function startServer({ env = process.env, logger = console, shutdownTimeoutMs = 
     // Alerts are acknowledged only after they are stored, so ingest needs the database.
     // Socket.io attaches to the HTTP server below; emitFall is bound late.
     let socketGateway;
+    // Each channel disables itself with one warning when its .env keys are missing.
+    const webhookAlert = createWebhookAlert({ env, db, logger, ...webhookDeps });
     const ingest = db ? createAlertIngest({
         db, logger,
         publish: (topic, data) => mqttService.publish(topic, data),
-        emitFall: event => socketGateway?.emitFall(event),
+        // New events only. notifyFall just queues (sends on a later tick) and never throws.
+        emitFall: event => {
+            try {
+                socketGateway?.emitFall(event);
+            } finally {
+                webhookAlert.notifyFall(event);
+            }
+        },
     }) : undefined;
     if (!ingest) logger.warn('[Alert] Database not configured; fall alerts will not be stored or acknowledged');
     // Commands are logged before publishing, so they also need the database.
@@ -61,6 +72,7 @@ function startServer({ env = process.env, logger = console, shutdownTimeoutMs = 
 
     async function stopHeartbeat() {
         await Promise.all([heartbeat?.stop(), ingest?.stop(), commands?.stop()]);
+        await webhookAlert.stop(); // After ingest, so alerts stored during drain are still queued.
     }
 
     let server;
@@ -68,6 +80,7 @@ function startServer({ env = process.env, logger = console, shutdownTimeoutMs = 
         mqttService.start();
         server = app.listen(PORT, HOST, () => {
             heartbeat?.start();
+            webhookAlert.start();
             logger.info(`Smart Fall-Guard backend running at http://${HOST}:${server.address().port}`);
         });
     } catch (error) {
@@ -130,7 +143,7 @@ function startServer({ env = process.env, logger = console, shutdownTimeoutMs = 
         process.exitCode = 1;
         onSignal();
     });
-    return { app, server, mqttService, socketGateway, shutdown };
+    return { app, server, mqttService, socketGateway, webhookAlert, shutdown };
 }
 
 if (require.main === module) {

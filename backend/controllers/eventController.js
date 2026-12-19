@@ -35,6 +35,16 @@ const RESOLVE_EVENT = `
 
 const FIND_EVENT = `SELECT ${EVENT_COLUMNS} FROM fall_events WHERE id = $1`;
 
+// Shared by REST and the Telegram buttons (services/webhookAlert.js).
+// Returns { event, alreadyResolved } or undefined when the event does not exist.
+async function resolveFallEvent(db, id) {
+    const updated = await db.query(RESOLVE_EVENT, [id]);
+    if (updated.rows.length === 1) return { event: updated.rows[0], alreadyResolved: false };
+    const existing = await db.query(FIND_EVENT, [id]);
+    if (existing.rows.length === 0) return undefined;
+    return { event: existing.rows[0], alreadyResolved: true };
+}
+
 const dayFormat = new Intl.DateTimeFormat('en-CA', {
     timeZone: DAY_TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit',
 });
@@ -74,18 +84,14 @@ function createEventController({ db, logger = console, now = () => new Date() } 
         if (id === undefined) {
             return sendError(res, 400, 'INVALID_EVENT_ID', 'id sự kiện phải là số nguyên dương.');
         }
-        const updated = await db.query(RESOLVE_EVENT, [id]);
-        if (updated.rows.length === 1) {
-            return res.json({ data: updated.rows[0], meta: { already_resolved: false } });
-        }
-        const existing = await db.query(FIND_EVENT, [id]);
-        if (existing.rows.length === 0) {
+        const result = await resolveFallEvent(db, id);
+        if (!result) {
             return sendError(res, 404, 'EVENT_NOT_FOUND', 'Không tìm thấy sự kiện.');
         }
-        return res.json({ data: existing.rows[0], meta: { already_resolved: true } });
+        return res.json({ data: result.event, meta: { already_resolved: result.alreadyResolved } });
     });
 
     return { listEvents, resolveEvent };
 }
 
-module.exports = { createEventController, EVENT_COLUMNS, DAY_TIME_ZONE, isCalendarDate, parseEventId, localDate };
+module.exports = { createEventController, resolveFallEvent, EVENT_COLUMNS, DAY_TIME_ZONE, isCalendarDate, parseEventId, localDate };
