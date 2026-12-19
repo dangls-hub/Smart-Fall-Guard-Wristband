@@ -58,7 +58,11 @@ function parseAlert(topicDeviceId, data) {
     } };
 }
 
-function createAlertIngest({ db, publish, emitFall, logger = console, now = () => new Date() }) {
+// latency: optional services/latencyLog.js instance (SP4-BE-01); no-op when omitted or disabled.
+const NO_LATENCY = { mark() {} };
+
+function createAlertIngest({ db, publish, emitFall, logger = console, now = () => new Date(),
+    latency = NO_LATENCY }) {
     const pending = new Set();
     let stopped = false;
 
@@ -74,6 +78,8 @@ function createAlertIngest({ db, publish, emitFall, logger = console, now = () =
             return;
         }
         const isNew = rows.length === 1;
+        latency.mark('D', { event_id: alert.event_id, device_id: alert.device_id, source: alert.source,
+            duplicate: !isNew });
         // Committed (or already stored): acknowledge either way so the device can clear its queue.
         publish(`fallguard/v1/devices/${alert.device_id}/event_ack`,
             { event_id: alert.event_id, status: 'STORED' })
@@ -83,6 +89,7 @@ function createAlertIngest({ db, publish, emitFall, logger = console, now = () =
             return;
         }
         emitFall(rows[0]);
+        latency.mark('B_emit', { event_id: alert.event_id, device_id: alert.device_id, source: alert.source });
         const elapsed = performance.now() - startedAt;
         logger.info(`[Alert] Stored and emitted ${alert.device_id}/${alert.event_id} in ${elapsed.toFixed(1)} ms`);
     }
@@ -103,6 +110,7 @@ function createAlertIngest({ db, publish, emitFall, logger = console, now = () =
             logger.warn(`[Alert] Rejected alert from ${deviceId}: ${reason}`);
             return;
         }
+        latency.mark('B', { event_id: alert.event_id, device_id: alert.device_id, source: alert.source }, receivedAt);
         if (pending.size >= MAX_PENDING) {
             logger.warn(`[Alert] Too many alerts in progress; ${deviceId}/${alert.event_id} left for device retry`);
             return;

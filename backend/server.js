@@ -11,6 +11,7 @@ const { createAlertIngest } = require('./services/alertIngest');
 const { createCommandService } = require('./services/commandService');
 const { createSocketGateway } = require('./services/socketService');
 const { createWebhookAlert } = require('./services/webhookAlert');
+const { createLatencyLog } = require('./services/latencyLog');
 const { createDatabase } = require('../database/db_helper');
 const { createHeartbeat } = require('../services/heartbeat_daemon');
 
@@ -40,8 +41,9 @@ function startServer({ env = process.env, logger = console, shutdownTimeoutMs = 
     let socketGateway;
     // Each channel disables itself with one warning when its .env keys are missing.
     const webhookAlert = createWebhookAlert({ env, db, logger, ...webhookDeps });
+    const latency = createLatencyLog({ env, logger }); // SP4-BE-01, opt-in via LATENCY_LOG=1.
     const ingest = db ? createAlertIngest({
-        db, logger,
+        db, logger, latency,
         publish: (topic, data) => mqttService.publish(topic, data),
         // New events only. notifyFall just queues (sends on a later tick) and never throws.
         emitFall: event => {
@@ -73,6 +75,7 @@ function startServer({ env = process.env, logger = console, shutdownTimeoutMs = 
     async function stopHeartbeat() {
         await Promise.all([heartbeat?.stop(), ingest?.stop(), commands?.stop()]);
         await webhookAlert.stop(); // After ingest, so alerts stored during drain are still queued.
+        await latency.close();
     }
 
     let server;
