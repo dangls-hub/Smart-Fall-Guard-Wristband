@@ -135,3 +135,7 @@
 * **Biên bản họp Spiral Review:** Thứ 7 ngày 14/11/2026 (Họp trực tiếp tại phòng lab).
 * **Nội dung:** Thử nghiệm ngã thực tế (thả rơi cảm biến vào nệm) để kiểm chứng luồng hoạt động End-to-End từ ESP32 lên Dashboard.
 * **Đầu ra văn bản:** **Báo cáo Tiến độ Kỹ thuật Tuần 2 (kèm kết quả đo độ trễ và ảnh chụp giao diện)** do Chính và Đăng phụ trách tổng hợp.
+
+## Cập nhật frontend — 19/12/2026
+
+SP2-FE-01/02: đã triển khai hook Socket.io, biểu đồ bốn đường với cửa sổ 20 mẫu, modal cảnh báo có Web Audio và nút xác nhận/gọi người hỗ trợ. Build production thành công. Hợp đồng sự kiện frontend là đề xuất trong frontend/README.md; backend Socket.io và API resolve chưa triển khai. Chưa kiểm thử tương tác trình duyệt, đo 60 fps hoặc nghiệm thu đầu-cuối.
