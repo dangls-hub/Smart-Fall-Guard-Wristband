@@ -1,7 +1,7 @@
 // [SP2-INF-02] Phụ trách: Trần Đình Nam. Runs inside the backend process.
 const STATUS_TOPIC = /^fallguard\/v1\/devices\/([a-zA-Z0-9_-]{1,64})\/status$/;
-const POLL_MS = 5000;
-const STALE_SECONDS = 15;
+const POLL_MS = 1000;
+const STALE_SECONDS = 13;
 const MAX_PENDING_WRITES = 100;
 
 // The baseline schema stores last_seen as a timestamp without time zone.
@@ -24,6 +24,12 @@ const EXPIRE_HEARTBEATS = `
     RETURNING device_id
 `;
 
+const RECORD_OFFLINE = `
+    UPDATE devices SET status = 'OFFLINE'
+    WHERE device_id = $1 AND status = 'ONLINE'
+      AND (last_seen IS NULL OR last_seen <= $2::timestamptz AT TIME ZONE 'UTC')
+`;
+
 function createHeartbeat({ db, logger = console }) {
     const pendingWrites = new Map();
     let timer;
@@ -31,11 +37,15 @@ function createHeartbeat({ db, logger = console }) {
     let stopped = false;
 
     async function record(deviceId, pending) {
-        while (pending.receivedAt) {
-            const receivedAt = pending.receivedAt;
-            pending.receivedAt = undefined;
+        while (pending.status) {
+            const { receivedAt, status } = pending;
+            pending.status = undefined;
             try {
-                await db.query(RECORD_HEARTBEAT, [deviceId, receivedAt, STALE_SECONDS]);
+                if (status === 'ONLINE') {
+                    await db.query(RECORD_HEARTBEAT, [deviceId, receivedAt, STALE_SECONDS]);
+                } else {
+                    await db.query(RECORD_OFFLINE, [deviceId, receivedAt]);
+                }
             } catch {
                 logger.error('[Heartbeat] Cannot record device activity; next heartbeat can retry');
             }
@@ -44,17 +54,20 @@ function createHeartbeat({ db, logger = console }) {
     }
 
     function onMessage(topic, data, packet) {
-        if (stopped || packet?.retain || packet?.dup || data?.status !== 'ONLINE') return;
+        if (stopped || packet?.retain || packet?.dup) return;
+        const status = data?.status;
+        if (status !== 'ONLINE' && (status !== 'OFFLINE' || data.reason !== 'UNEXPECTED_DISCONNECT')) return;
         const deviceId = STATUS_TOPIC.exec(topic)?.[1];
         if (!deviceId || deviceId === 'fallguard_backend' || data.device_id !== deviceId) return;
         const receivedAt = new Date();
         const existing = pendingWrites.get(deviceId);
         if (existing) {
             existing.receivedAt = receivedAt;
+            existing.status = status;
             return;
         }
         if (pendingWrites.size >= MAX_PENDING_WRITES) return;
-        const pending = { receivedAt };
+        const pending = { receivedAt, status };
         pendingWrites.set(deviceId, pending);
         pending.write = record(deviceId, pending);
     }
@@ -83,4 +96,4 @@ function createHeartbeat({ db, logger = console }) {
     return { onMessage, start, stop };
 }
 
-module.exports = { createHeartbeat };
+module.exports = { createHeartbeat, STALE_SECONDS };

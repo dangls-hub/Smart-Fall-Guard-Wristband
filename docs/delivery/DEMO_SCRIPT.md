@@ -11,3 +11,7 @@
 | 4:15–4:45 | Bảng kết quả và giới hạn | Chỉ hiển thị số đo có raw log; mục chưa đo ghi rõ |
 
 Hiện có thể quay riêng phần giao diện/simulator. Video nghiệm thu phải chờ các phần backend và firmware còn thiếu. Không có demo_video.mp4 trong lượt bàn giao này.
+
+## Cảnh quay hạ tầng
+
+Quay terminal và dashboard cùng lúc. Đầu cảnh ghi phiên bản firmware, Device ID và giờ máy chủ. Trong ca rút nguồn, giữ đồng hồ trong khung hình và ghi thời điểm PostgreSQL hoặc dashboard chuyển OFFLINE. Thực hiện 10 lần và ghi riêng kết quả LWT với timeout heartbeat. Trong ca mất Wi-Fi 5 phút, quay log sự kiện đã ghi vào flash. Sau khi nối lại, quay ACK `STORED` và truy vấn cho thấy 10 ID duy nhất cùng cờ `is_synced`. Nếu quay với MQTT client giả lập, chèn nhãn “Mô phỏng hạ tầng” kèm điều kiện kết nối loopback.

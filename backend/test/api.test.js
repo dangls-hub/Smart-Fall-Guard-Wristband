@@ -80,7 +80,7 @@ test('GET /api/devices returns stored devices with derived ONLINE/OFFLINE status
     assert.equal(db.calls.length, 1);
     assert.match(db.calls[0].text, /FROM devices/);
     assert.match(db.calls[0].text, /last_seen > /, 'status must expire with last_seen');
-    assert.deepEqual(db.calls[0].values, [15]);
+    assert.deepEqual(db.calls[0].values, [13]);
 });
 
 test('GET /api/devices returns an empty list when no device exists', async t => {

@@ -4,7 +4,7 @@
 const { performance } = require('node:perf_hooks');
 const { EVENT_COLUMNS } = require('../controllers/eventController');
 
-const ALERT_TOPIC = /^fallguard\/v1\/devices\/([a-zA-Z0-9_-]{1,64})\/alert$/;
+const ALERT_TOPIC = /^fallguard\/v1\/devices\/([a-zA-Z0-9_-]{1,64})\/(alert|sync)$/;
 const ID = /^[a-zA-Z0-9_-]{1,64}$/;
 const ISO_UTC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/;
 const SOURCES = new Set(['hardware', 'simulator']);
@@ -20,9 +20,9 @@ const STORE_ALERT = `
         ON CONFLICT (device_id) DO NOTHING
     )
     INSERT INTO fall_events (device_id, event_id, source, boot_id, uptime_ms,
-                             occurred_at, received_at, svm_peak, pitch_angle)
+                             occurred_at, received_at, svm_peak, pitch_angle, is_synced)
     VALUES ($1, $2, $3, $4, $5,
-            $6::timestamptz AT TIME ZONE 'UTC', $7::timestamptz AT TIME ZONE 'UTC', $8, $9)
+            $6::timestamptz AT TIME ZONE 'UTC', $7::timestamptz AT TIME ZONE 'UTC', $8, $9, $10)
     ON CONFLICT (device_id, event_id) DO NOTHING
     RETURNING ${EVENT_COLUMNS}
 `;
@@ -66,12 +66,12 @@ function createAlertIngest({ db, publish, emitFall, logger = console, now = () =
     const pending = new Set();
     let stopped = false;
 
-    async function ingest(alert, receivedAt, startedAt) {
+    async function ingest(alert, receivedAt, startedAt, isSynced) {
         let rows;
         try {
             ({ rows } = await db.query(STORE_ALERT, [alert.device_id, alert.event_id, alert.source,
                 alert.boot_id, alert.uptime_ms, alert.occurred_at, receivedAt.toISOString(),
-                alert.svm_peak, alert.pitch]));
+                alert.svm_peak, alert.pitch, isSynced]));
         } catch {
             // No ACK: the device keeps the event queued and retries with the same event_id.
             logger.error(`[Alert] Cannot store ${alert.device_id}/${alert.event_id}; waiting for device retry`);
@@ -96,8 +96,9 @@ function createAlertIngest({ db, publish, emitFall, logger = console, now = () =
 
     function onMessage(topic, data, packet) {
         if (stopped) return;
-        const deviceId = ALERT_TOPIC.exec(topic)?.[1];
-        if (!deviceId) return;
+        const match = ALERT_TOPIC.exec(topic);
+        if (!match) return;
+        const [, deviceId, kind] = match;
         // Alerts are never retained by contract; a retained copy would replay an old fall.
         if (packet?.retain) {
             logger.warn(`[Alert] Retained alert on ${topic} ignored`);
@@ -115,7 +116,7 @@ function createAlertIngest({ db, publish, emitFall, logger = console, now = () =
             logger.warn(`[Alert] Too many alerts in progress; ${deviceId}/${alert.event_id} left for device retry`);
             return;
         }
-        const job = ingest(alert, receivedAt, startedAt).finally(() => pending.delete(job));
+        const job = ingest(alert, receivedAt, startedAt, kind === 'sync').finally(() => pending.delete(job));
         pending.add(job);
     }
 

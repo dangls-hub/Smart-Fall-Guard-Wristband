@@ -1,6 +1,6 @@
 # Hợp đồng MQTT mục tiêu
 
-Backend subscribe `fallguard/v1/devices/+/+`, log topic/JSON và bỏ qua JSON lỗi. SP2-INF-02 ghi heartbeat ONLINE vào PostgreSQL khi bật `HEARTBEAT_ENABLED=true`. SP2-BE-01 xử lý `alert`: kiểm tra payload, lưu PostgreSQL chống trùng theo `(device_id, event_id)`, publish `event_ack` sau commit và phát Socket.io; chi tiết trong [REALTIME_ALERTS.md](REALTIME_ALERTS.md). SP3-BE-02 publish `commands` từ `POST /api/devices/:id/command` và xử lý `command_ack` (mục [Lệnh downlink](#lệnh-downlink--sp3-be-02)). Lưu telemetry, `sync` gửi bù và firmware tương ứng vẫn là kế hoạch.
+Backend subscribe `fallguard/v1/devices/+/+`, log topic/JSON và bỏ qua JSON lỗi. Khi bật `HEARTBEAT_ENABLED=true`, backend xử lý heartbeat và LWT. `alert` và `sync` được kiểm tra, lưu PostgreSQL chống trùng theo `(device_id, event_id)`, ACK sau commit và phát Socket.io khi có bản ghi mới. Xem [luồng cảnh báo](REALTIME_ALERTS.md). SP3-BE-02 publish `commands` từ `POST /api/devices/:id/command` và xử lý `command_ack`. Phần lưu telemetry và firmware tương ứng vẫn cần tích hợp.
 
 Prefix: fallguard/v1/devices/{device_id}. Username mỗi thiết bị bằng device_id; backend dùng fallguard_backend. ID chỉ dùng chữ, số, dấu gạch dưới/gạch ngang; không chứa /, +, #. Server phải đối chiếu ID trong payload với ID trong topic.
 
@@ -93,9 +93,9 @@ Backend xử lý `command_ack`:
 
 ACL hiện có đã đủ: thiết bị `read .../%u/commands`, `write .../%u/command_ack`; `fallguard_backend` `write .../+/commands`, `read .../+/command_ack`. SP3-BE-02 không đổi `broker/acl.conf`.
 
-Heartbeat sử dụng `{"device_id":"esp32_001","status":"ONLINE"}`. Backend đối chiếu ID trong payload với ID trên topic, bỏ qua bản tin phát lại với cờ retained và lưu thời gian backend nhận bản tin mới vào `last_seen`. Bản tin ONLINE được broker chuyển trực tiếp tới subscriber hiện tại vẫn là heartbeat hợp lệ. Backend quét mỗi 5 giây và đánh dấu OFFLINE khi đã qua ít nhất 15 giây kể từ heartbeat cuối.
+Heartbeat sử dụng `{"device_id":"esp32_001","status":"ONLINE"}`. Backend đối chiếu ID trong payload với ID trên topic, bỏ qua bản tin phát lại với cờ retained và lưu thời gian backend nhận bản tin mới vào `last_seen`. Bản tin ONLINE chuyển trực tiếp tới subscriber hiện tại vẫn hợp lệ. Backend quét mỗi giây và đánh dấu OFFLINE sau ngưỡng 13 giây, tức khoảng 13–14 giây trong điều kiện bình thường, cộng thời gian xử lý.
 
-LWT OFFLINE thuộc Spiral 3. Khi triển khai, đo thời gian phát hiện của LWT riêng vì nó phụ thuộc MQTT keepalive.
+Thiết bị đăng ký LWT QoS 1 có retain trên cùng topic với payload `{"device_id":"esp32_001","status":"OFFLINE","reason":"UNEXPECTED_DISCONNECT"}`. Backend nhận LWT mới và chuyển OFFLINE, giữ nguyên `last_seen`. Firmware cần gửi ONLINE lại khi reconnect. Đo LWT riêng vì khi mất đường truyền, thời điểm broker nhận ra mất kết nối phụ thuộc MQTT keepalive.
 
 Phải chọn MQTT client firmware hỗ trợ publish QoS 1 và TLS. Xác nhận khả năng thư viện trước khi khóa dependencies; không suy ra QoS publish từ QoS subscribe. Với ESP-MQTT, cân nhắc enqueue để không chặn vòng cảm biến, và vẫn cần queue bền vững qua reboot.
 
