@@ -540,3 +540,36 @@ Việc còn lại cho phép đo thật:
 - Chính (backend): chạy backend với `LATENCY_LOG=1`, đo offset đồng hồ máy chủ, chạy report với `--source hardware` sau ít nhất 30 lần online, rồi dán `events.csv`/`summary.csv` vào xlsx.
 
 Không tự đánh dấu hoàn thành SP4-BE-01.
+
+## Telemetry realtime và simulator API — 19/12/2026
+
+Base: `main` (`1156338`, đã gồm SP3-BE-01/02, SP4-BE-01 chuẩn bị và SP2–SP4 frontend của Đăng). Nhánh `feat/sp3-be-telemetry-simulator`. Bổ sung phần backend mà dashboard đã chờ theo `frontend/README.md`: `TELEMETRY_UPDATE` và `POST /api/simulator/runs`.
+
+Đã triển khai:
+
+- `backend/services/telemetryIngest.js`: nhận `telemetry`, kiểm tra payload (device khớp topic, `ax`/`ay`/`az` −64…64, `svm` 0…64, `pitch` tùy chọn), bỏ bản tin retained. Phát `TELEMETRY_UPDATE` **trước**, rồi ghi `telemetry_logs` (tạo dòng `devices` nếu chưa có); tối đa 100 lần ghi đồng thời. Không có CSDL thì vẫn phát.
+- `socketService.emitTelemetry`: phát volatile tới phòng `device:{id}`.
+- `backend/controllers/simulatorController.js` + route `POST /api/simulator/runs`: kiểm tra lượt, chỉ lưu các trường mẫu đã biết vào `simulator_runs`, chống trùng theo `run_id` (201 mới, 200 gửi lại, 409 nếu `run_id` thuộc thiết bị khác). Biên nhận ở cấp ngoài cùng đúng như `VirtualSimulator.jsx` đọc.
+- [Migration 004](../database/migrations/004_simulator_runs.sql): bảng `simulator_runs`, không khóa ngoại tới `devices`; `schema.sql` cập nhật tương ứng, **cần Nam review**. Đánh số 004 vì 002 thuộc nhánh `feat/sp3-nam-event-storage`, 003 là lệnh downlink.
+- `backend/scripts/demo_device.js` (`npm run demo:device -- --fall`): đăng nhập MQTT bằng tài khoản thiết bị thử, gửi status, telemetry, rồi một alert `source=simulator` và chờ `event_ack`.
+- Postman: thư mục **Simulator** (2 request).
+
+Kết quả (Node 22.23.4, PostgreSQL 17 `postgres:17-alpine` và Mosquitto 2.1.2 trong container tạm, đã xóa):
+
+- `npm test`: **122/122 pass** (thêm 18 test: `telemetryIngest`, `simulatorApi`, `demoDevice`, 1 test socket).
+- `npm run test:telemetry-postgres`: **4/4** trên schema của `main` + migration 001/003/004 chạy hai lần, và **4/4** trên `schema.sql` mới.
+- Chạy lại `alert` 6/6, `command` 6/6, `api` 6/6, `heartbeat` 1/1 trên PostgreSQL 17.
+- newman thư mục Simulator với `server.js` thật + PostgreSQL 17: 2 request, 4 assertion, 0 fail.
+- Smoke đầu-cuối với Mosquitto thật có `password_file` và `broker/acl.conf` của dự án, `server.js` (`HEARTBEAT_ENABLED=true`), client Socket.io join `esp32_001`, `npm run demo:device -- --fall --seconds 6` đăng nhập bằng `esp32_001`:
+  - `POST /api/simulator/runs` lần 1: 201 `duplicate:false`; gửi lại: 200 `duplicate:true`; `simulator_runs` có 1 dòng 30 mẫu.
+  - Client nhận **6** `TELEMETRY_UPDATE` (3 mẫu thường + 3 mẫu hình dạng ngã) và **1** `EMERGENCY_FALL_DETECTED` (`source: "simulator"`, `svm_peak: 3.4`); script nhận `event_ack` STORED.
+  - CSDL: 6 dòng `telemetry_logs`, 1 dòng `fall_events` `source=simulator`, thiết bị `ONLINE`; `GET /api/devices/esp32_001/telemetry` trả 6 dòng.
+  - Biến Telegram/SMTP để trống: không gửi thông báo thật.
+
+Chưa kiểm chứng / giới hạn:
+
+- Chưa chạy với dashboard thật trên trình duyệt; client Socket.io trong smoke dùng đúng hợp đồng `device:join`/`TELEMETRY_UPDATE` mà `useSocket.js` dùng.
+- Firmware chưa gửi `telemetry`; hợp đồng payload mới được định nghĩa ở [MQTT_TOPICS_SPEC.md](MQTT_TOPICS_SPEC.md#telemetry), cần Tiến xác nhận.
+- `simulator_runs` chỉ lưu, chưa có API đọc lại; lượt mô phỏng không kích hoạt cảnh báo. Demo luồng cảnh báo dùng `demo:device`.
+- Chưa có chính sách xóa telemetry cũ (khoảng 43.200 dòng/ngày/thiết bị); chỉ mục `(device_id, created_at)` nằm trong migration của Nam.
+- Không có xác thực: mọi client tới được backend đều gửi được lượt mô phỏng và đọc telemetry mọi thiết bị. Giữ backend ở loopback.

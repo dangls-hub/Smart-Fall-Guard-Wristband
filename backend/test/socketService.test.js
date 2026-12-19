@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { once } = require('node:events');
 const http = require('node:http');
 const { io: connectClient } = require('socket.io-client');
-const { createSocketGateway, FALL_EVENT } = require('../services/socketService');
+const { createSocketGateway, FALL_EVENT, TELEMETRY_EVENT } = require('../services/socketService');
 
 // Real HTTP server, real Socket.io server and client over WebSocket on loopback.
 async function startGateway(t) {
@@ -95,4 +95,22 @@ test('close disconnects clients and releases the HTTP server', async t => {
     await gateway.close();
     await disconnected;
     assert.equal(httpServer.listening, false);
+});
+
+test('TELEMETRY_UPDATE reaches only clients in the device room', async t => {
+    const { gateway, url } = await startGateway(t);
+    const watcher = await client(t, url);
+    const other = await client(t, url);
+    assert.deepEqual(await join(watcher, 'esp32_001'), { ok: true });
+    assert.deepEqual(await join(other, 'esp32_002'), { ok: true });
+
+    const otherSeen = [];
+    other.on(TELEMETRY_EVENT, sample => otherSeen.push(sample));
+    const received = once(watcher, TELEMETRY_EVENT);
+    const sample = { device_id: 'esp32_001', ax: 0.1, ay: 0, az: 0.99, svm: 1, pitch: 5,
+        received_at: '2026-12-19T10:00:00.000Z' };
+    gateway.emitTelemetry(sample);
+    assert.deepEqual((await received)[0], sample);
+    await new Promise(resolve => setTimeout(resolve, 150));
+    assert.deepEqual(otherSeen, []);
 });

@@ -1,6 +1,6 @@
 # Hợp đồng MQTT mục tiêu
 
-Backend subscribe `fallguard/v1/devices/+/+`, log topic/JSON và bỏ qua JSON lỗi. Khi bật `HEARTBEAT_ENABLED=true`, backend xử lý heartbeat và LWT. `alert` và `sync` được kiểm tra, lưu PostgreSQL chống trùng theo `(device_id, event_id)`, ACK sau commit và phát Socket.io khi có bản ghi mới. Xem [luồng cảnh báo](REALTIME_ALERTS.md). SP3-BE-02 publish `commands` từ `POST /api/devices/:id/command` và xử lý `command_ack`. Phần lưu telemetry và firmware tương ứng vẫn cần tích hợp.
+Backend subscribe `fallguard/v1/devices/+/+`, log topic/JSON và bỏ qua JSON lỗi. Khi bật `HEARTBEAT_ENABLED=true`, backend xử lý heartbeat và LWT. `alert` và `sync` được kiểm tra, lưu PostgreSQL chống trùng theo `(device_id, event_id)`, ACK sau commit và phát Socket.io khi có bản ghi mới. Xem [luồng cảnh báo](REALTIME_ALERTS.md). SP3-BE-02 publish `commands` từ `POST /api/devices/:id/command` và xử lý `command_ack` (mục [Lệnh downlink](#lệnh-downlink--sp3-be-02)). Backend nhận `telemetry`, phát Socket.io `TELEMETRY_UPDATE` và lưu `telemetry_logs` (mục [Telemetry](#telemetry)). Firmware tương ứng vẫn cần tích hợp.
 
 Prefix: fallguard/v1/devices/{device_id}. Username mỗi thiết bị bằng device_id; backend dùng fallguard_backend. ID chỉ dùng chữ, số, dấu gạch dưới/gạch ngang; không chứa /, +, #. Server phải đối chiếu ID trong payload với ID trong topic.
 
@@ -13,6 +13,22 @@ Prefix: fallguard/v1/devices/{device_id}. Username mỗi thiết bị bằng dev
 | status | Thiết bị/LWT → backend | 1 | Có | ONLINE/OFFLINE. Thiết bị gửi heartbeat ONLINE mỗi 5 giây |
 | commands | Backend → thiết bị | 1 | Không | command_id, action, params, thời hạn |
 | command_ack | Thiết bị → backend | 1 | Không | command_id, trạng thái áp dụng/lỗi |
+
+## Telemetry
+
+Một mẫu giám sát khoảng 2 giây một lần, QoS 0, không retain:
+
+```json
+{ "device_id": "esp32_001", "ax": 0.1, "ay": -0.02, "az": 0.99, "svm": 1.0, "pitch": 5.7 }
+```
+
+- `device_id` phải trùng ID trong topic.
+- `ax`/`ay`/`az` là số hữu hạn từ −64 đến 64 (g); `svm` từ 0 đến 64 (g); `pitch` từ −180 đến 180 (độ), tùy chọn hoặc `null`.
+- Khóa khác bị bỏ qua; payload sai hoặc bản tin retained bị loại và ghi log, không lưu và không phát.
+- Backend phát ngay Socket.io `TELEMETRY_UPDATE` kèm `received_at` (giờ backend), rồi lưu `telemetry_logs` với `created_at` = giờ nhận. Mất một mẫu không được gửi lại.
+- Không gửi telemetry 50 Hz: đó là tốc độ lấy mẫu nội bộ của FSM.
+
+## Alert và sync
 
 Alert và sync dùng cùng schema và cùng event_id khi retry:
 

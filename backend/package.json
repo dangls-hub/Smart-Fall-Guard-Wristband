@@ -15,7 +15,9 @@
     "test:api-postgres": "node --test test/api.integration.js",
     "test:alert-postgres": "node --test test/alert.integration.js",
     "test:command-postgres": "node --test test/command.integration.js",
-    "latency:report": "node scripts/latency_report.js"
+    "latency:report": "node scripts/latency_report.js",
+    "demo:device": "node scripts/demo_device.js",
+    "test:telemetry-postgres": "node --test test/telemetrySimulator.integration.js"
   },
   "dependencies": {
     "cors": "^2.8.5",

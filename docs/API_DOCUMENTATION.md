@@ -12,8 +12,9 @@ Phụ trách: Nguyễn Hữu Chính. Các endpoint dưới đây **đọc/ghi Po
 | POST | `/api/events/:id/resolve` | Đánh dấu sự kiện đã được hỗ trợ an toàn | 200 |
 | POST | `/api/devices/:id/command` | Gửi lệnh downlink (SP3-BE-02) qua MQTT | 202 |
 | GET | `/api/devices/:id/commands` | 20 lệnh gần nhất của thiết bị và trạng thái | 200 |
+| POST | `/api/simulator/runs` | Lưu một lượt chạy của Virtual Simulator | 201 (mới) / 200 (gửi lại) |
 
-Mọi response là JSON. Thành công: `{ "data": ..., "meta"?: ... }`. Lỗi: `{ "error": { "code", "message" } }`. Thời gian trả về dạng ISO-8601 UTC (`...Z`).
+Mọi response là JSON. Thành công: `{ "data": ..., "meta"?: ... }`, riêng `POST /api/simulator/runs` trả biên nhận ở cấp ngoài cùng theo hợp đồng với frontend. Lỗi: `{ "error": { "code", "message" } }`. Thời gian trả về dạng ISO-8601 UTC (`...Z`).
 
 ## Postman
 
@@ -25,6 +26,7 @@ Collection Postman v2.1 cho mọi endpoint ở trên: [`postman/FallGuard.postma
 - Biến `deviceId`, `eventId` tự lấy từ `GET /api/devices` và `GET /api/events` khi có dữ liệu. Chạy theo thứ tự trong collection.
 - Backend chưa có endpoint health/liveness riêng.
 - Thư mục **SP3-BE-02** chứa lệnh downlink. POST trả 202 khi backend đang kết nối MQTT broker; không có broker thì trả 503 `MQTT_UNAVAILABLE`.
+- Thư mục **Simulator** gửi một lượt mô phỏng 3 mẫu với `run_id` mới mỗi lần chạy (201), rồi gửi lại đúng lượt đó (200, `duplicate: true`).
 
 Chạy bằng dòng lệnh:
 
@@ -90,7 +92,9 @@ curl.exe -s http://127.0.0.1:5000/api/devices/esp32_001/telemetry
 | `device_id` sai định dạng | 400 | `INVALID_DEVICE_ID` |
 | Thiết bị không tồn tại | 404 | `DEVICE_NOT_FOUND` |
 
-**Giới hạn:** backend chưa ghi telemetry MQTT vào `telemetry_logs`, nên hiện chỉ có dữ liệu khi được chèn trực tiếp vào CSDL. Bảng chưa có index `(device_id, created_at)`; cần bổ sung bằng migration khi dữ liệu lớn.
+Dữ liệu đến từ topic MQTT `telemetry` (khoảng 2 giây một mẫu), backend ghi vào `telemetry_logs` và đồng thời phát Socket.io `TELEMETRY_UPDATE`; xem [MQTT_TOPICS_SPEC.md](MQTT_TOPICS_SPEC.md#telemetry). Dashboard gọi endpoint này khi mở trang rồi nối điểm realtime.
+
+**Giới hạn:** chỉ mục `(device_id, created_at)` nằm trong migration của Nam chưa merge; chưa có chính sách xóa telemetry cũ.
 
 ## GET /api/events
 
@@ -244,6 +248,40 @@ curl.exe -s http://127.0.0.1:5000/api/devices/esp32_001/commands
 
 `command_ack` đầu tiên được ghi nhận, kể cả khi lệnh đang `FAILED`/`TIMEOUT` (phản ánh việc thiết bị thật sự đã làm). Sau `ACKED`/`REJECTED`, ack trùng bị bỏ qua. Lỗi 400/404/503 giống bảng của POST.
 
+## POST /api/simulator/runs
+
+Lưu một lượt chạy của Virtual Simulator trên dashboard (`frontend/src/components/VirtualSimulator.jsx`) vào bảng `simulator_runs` ([migration 004](DATABASE.md#migration-004--lượt-chạy-virtual-simulator)). Dữ liệu này **không** vào `telemetry_logs`/`fall_events`, không kích hoạt cảnh báo và không tính KPI phần cứng. Muốn demo luồng cảnh báo khi chưa có phần cứng, dùng `npm run demo:device -- --fall` ([REALTIME_ALERTS.md](REALTIME_ALERTS.md#demo-không-cần-phần-cứng)).
+
+Body chỉ gồm 3 khóa:
+
+```json
+{
+  "run_id": "6a1f0e2c-8d3b-4c5a-9e7f-112233445566",
+  "source": "simulator",
+  "samples": [
+    { "device_id": "esp32_001", "sample_index": 0, "elapsed_ms": 0, "ax": 0.09, "ay": 0, "az": 0.99, "svm": 1.0, "pitch": 5 }
+  ]
+}
+```
+
+- `run_id`: chữ, số, `_`, `-`, tối đa 64 ký tự (UUID hợp lệ). `source` phải là `"simulator"`.
+- `samples`: 1–300 mẫu, cùng `device_id`. Mỗi mẫu cần `sample_index` và `elapsed_ms` (số nguyên ≥ 0), `ax`/`ay`/`az` (−64…64 g), `svm` (0…64 g); `pitch` (−180…180) tùy chọn. Nếu mẫu có `run_id`/`source` thì phải khớp lượt. Khóa khác trong mẫu (ví dụ `received`) được bỏ qua và không lưu.
+
+Biên nhận ở **cấp ngoài cùng**, không bọc trong `data`, đúng như frontend đang đọc:
+
+```json
+{ "run_id": "6a1f0e2c-8d3b-4c5a-9e7f-112233445566", "status": "STORED", "duplicate": false, "device_id": "esp32_001", "sample_count": 30 }
+```
+
+| Trường hợp | Status | Kết quả |
+|---|---|---|
+| Lượt mới | 201 | `duplicate: false` |
+| Gửi lại cùng `run_id` và cùng thiết bị | 200 | `duplicate: true`, không lưu lần hai; frontend xóa lượt khỏi bộ đệm |
+| `run_id` đã dùng cho thiết bị khác | 409 | `RUN_ID_CONFLICT` |
+| Body sai | 400 | `INVALID_SIMULATOR_RUN` (message chỉ ra mẫu lỗi) |
+| Body không phải JSON / quá 100 kB | 400 / 413 | `INVALID_JSON` / `PAYLOAD_TOO_LARGE` |
+| CSDL chưa cấu hình/không truy cập được | 503 | `DATABASE_NOT_CONFIGURED` / `DATABASE_UNAVAILABLE` |
+
 ## Lỗi chung
 
 | Status | `error.code` | Khi nào |
@@ -261,10 +299,12 @@ Message lỗi và log backend là chuỗi cố định: không trả SQL, giá t
 - `npm run test:api-postgres`: chạy SQL trên PostgreSQL thật, dùng database thử dùng một lần. Đặt `API_TEST_DB` và `POSTGRES_DB` cùng tên `fallguard_api_*`, `DB_HOST=127.0.0.1`. Test chỉ ghi dữ liệu có `device_id` ngẫu nhiên và xóa sau khi chạy.
 - `npm test` cũng gồm `test/commandApi.test.js` và `test/commandService.test.js` (lệnh downlink với CSDL/MQTT giả lập).
 - `npm run test:command-postgres`: lệnh downlink đầu-cuối qua `server.js` với PostgreSQL thật và peer MQTT loopback. Đặt `COMMAND_TEST_DB` và `POSTGRES_DB` cùng tên `fallguard_command_*`, `DB_HOST=127.0.0.1`. Test chạy migration 001/003 hai lần và xóa dữ liệu thử sau khi chạy.
+- `npm test` gồm `test/simulatorApi.test.js`, `test/telemetryIngest.test.js` và `test/demoDevice.test.js`.
+- `npm run test:telemetry-postgres`: lưu telemetry và simulator run trên PostgreSQL thật. Đặt `TELEMETRY_TEST_DB` và `POSTGRES_DB` cùng tên `fallguard_telemetry_*`, `DB_HOST=127.0.0.1`. Test chạy migration 001/003/004 hai lần và xóa dữ liệu thử sau khi chạy.
 
-Xem [kết quả kiểm chứng SP2-BE-02](VALIDATION.md#sp2-be-02--18122026) và [SP3-BE-02](VALIDATION.md#sp3-be-02--19122026).
+Xem [kết quả kiểm chứng SP2-BE-02](VALIDATION.md#sp2-be-02--18122026), [SP3-BE-02](VALIDATION.md#sp3-be-02--19122026) và [telemetry/simulator](VALIDATION.md#telemetry-realtime-và-simulator-api--19122026).
 
-Socket event `EMERGENCY_FALL_DETECTED` (SP2-BE-01): xem [REALTIME_ALERTS.md](REALTIME_ALERTS.md). Client reconnect nên nạp lại sự kiện bằng `GET /api/events` để không chỉ phụ thuộc push.
+Socket event `EMERGENCY_FALL_DETECTED` (SP2-BE-01) và `TELEMETRY_UPDATE`: xem [REALTIME_ALERTS.md](REALTIME_ALERTS.md). Client reconnect nên nạp lại sự kiện bằng `GET /api/events` để không chỉ phụ thuộc push.
 
 ## Yêu cầu trước khi mở API ra ngoài
 

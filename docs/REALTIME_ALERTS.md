@@ -106,6 +106,15 @@ Một kết nối theo dõi tối đa 50 thiết bị. Server phát:
 
 - `received_at` là lúc backend nhận bản tin MQTT (mốc **B** trong `LATENCY_TEST_PLAN.md`); `occurred_at` là giờ thiết bị báo, có thể `null`. Hiển thị cả hai cho sự kiện gửi bù.
 - Đánh dấu đã hỗ trợ bằng `POST /api/events/:id/resolve` với `id` ở trên.
+Server cũng phát `TELEMETRY_UPDATE` tới cùng phòng mỗi khi thiết bị gửi `telemetry` (khoảng 2 giây một lần):
+
+```json
+{ "device_id": "esp32_001", "ax": 0.1, "ay": -0.02, "az": 0.99, "svm": 1.0, "pitch": 5.7, "received_at": "2026-12-19T10:00:00.000Z" }
+```
+
+- `ax`/`ay`/`az`/`svm` đơn vị g; `pitch` độ, có thể `null`; `received_at` là giờ backend nhận.
+- Phát **trước** khi ghi `telemetry_logs` và vẫn phát khi không có CSDL. Gửi kiểu volatile: client chưa sẵn sàng thì lỡ một điểm, không dồn hàng.
+- Khi mở trang, nạp điểm cũ bằng `GET /api/devices/:id/telemetry` rồi nối điểm realtime.
 - Socket chỉ phát khi trang đang mở và kết nối. Cùng lúc đó backend gửi Telegram/Email cho sự kiện mới (SP3-BE-01), không chờ và không làm chậm ACK/socket: xem [WEBHOOK_ALERTS.md](WEBHOOK_ALERTS.md). Bấm nút trên Telegram cũng resolve sự kiện; dashboard nên nạp lại `GET /api/events` để thấy `is_resolved` mới (chưa có socket event cho resolve).
 
 ## Cài đặt
@@ -116,4 +125,9 @@ Volume PostgreSQL đã có dữ liệu cần chạy migration một lần (chạ
 
 - Đo trong `npm run test:alert-postgres` (30 lần, loopback): từ lúc publish MQTT tới lúc client Socket.io nhận trung bình ~4 ms, tối đa 6,5 ms; mục tiêu < 100 ms. Với Mosquitto thật, lần đầu (gồm mở kết nối CSDL) 46,6 ms. Chưa đo qua Wi-Fi/ESP8266 thật.
 - Tối đa 100 bản tin alert đang ghi đồng thời; vượt quá thì bỏ qua để thiết bị retry.
+- Telemetry cũng tối đa 100 lần ghi đồng thời; vượt quá thì vẫn phát socket nhưng không lưu mẫu đó (QoS 0, không retry), kèm một dòng cảnh báo.
 - **Chưa có xác thực:** client nào tới được backend cũng join được phòng mọi thiết bị. Giữ backend ở loopback cho tới khi có phiên đăng nhập và quyền người giám hộ.
+
+## Demo không cần phần cứng
+
+`npm run demo:device -- --fall` (trong `backend`, khi backend đang chạy) đăng nhập MQTT bằng tài khoản thiết bị thử `MQTT_TEST_DEVICE1_USERNAME`/`MQTT_TEST_DEVICE1_PASSWORD` trong `.env`. Script gửi `status` ONLINE, telemetry mỗi 2 giây (mặc định 20 giây, đổi bằng `--seconds N`), hình dạng rơi → va đập → nằm yên, rồi một `alert` với `source: "simulator"` và chờ `event_ack`. Dashboard sẽ vẽ biểu đồ, hiện modal khẩn cấp, và Telegram/Email gửi nếu đã cấu hình. Sự kiện mang `source=simulator` nên không tính vào KPI phần cứng.

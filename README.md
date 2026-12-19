@@ -2,7 +2,7 @@
 
 Dự án Bài tập lớn IoT — Nhóm 4, GEHIHI. Kế hoạch triển khai: 01/11–30/11/2026.
 
-> **Tiến độ 19/12/2026.** `main` đã có REST API, ingest cảnh báo MQTT → PostgreSQL → Socket.io, downlink, tích hợp Telegram/email và dashboard có modal cảnh báo, biểu đồ realtime, simulator chạy trong trình duyệt. Telemetry ingest và API lưu lượt mô phỏng đang ở nhánh riêng. Firmware ESP8266 chính và gửi bù offline còn chờ triển khai. Chưa nghiệm thu toàn tuyến trên vòng tay. Xem [tiến độ và thứ tự triển khai](docs/PROJECT_STATUS.md).
+> **Tiến độ 19/12/2026.** `main` đã có REST API, ingest cảnh báo MQTT → PostgreSQL → Socket.io, downlink, tích hợp Telegram/email và dashboard có modal cảnh báo, biểu đồ realtime, simulator chạy trong trình duyệt. Backend nhận telemetry MQTT, lưu `telemetry_logs` và phát Socket.io `TELEMETRY_UPDATE`; lưu lượt chạy Virtual Simulator (`POST /api/simulator/runs`); `npm run demo:device -- --fall` giả lập vòng tay qua MQTT thật để demo không cần phần cứng ([REALTIME_ALERTS.md](docs/REALTIME_ALERTS.md#demo-không-cần-phần-cứng)). Firmware ESP8266 chính và gửi bù offline còn chờ triển khai. Chưa nghiệm thu toàn tuyến trên vòng tay. Xem [tiến độ và thứ tự triển khai](docs/PROJECT_STATUS.md).
 
 ## 1. Kiến trúc mục tiêu
 
@@ -133,6 +133,8 @@ SP2-BE-02 triển khai `GET /api/devices`, `GET /api/devices/:id/telemetry` (50 
 SP2-BE-01 nhận `fallguard/v1/devices/{device_id}/alert`, kiểm tra payload, lưu `fall_events` chống trùng theo `(device_id, event_id)`, publish `event_ack` sau commit và phát Socket.io `EMERGENCY_FALL_DETECTED` tới phòng `device:{device_id}`. Volume PostgreSQL cũ cần chạy [migration 001](docs/DATABASE.md#migration-001--ingest-cảnh-báo-ngã). Hợp đồng cho firmware/dashboard: [REALTIME_ALERTS.md](docs/REALTIME_ALERTS.md); kiểm chứng: [SP2-BE-01](docs/VALIDATION.md#sp2-be-01--18122026); chạy thử end-to-end bằng `npm run test:alert-postgres` với database thử `fallguard_alert_*`.
 
 SP3-BE-02 thêm `POST /api/devices/:id/command` (`CANCEL_ALARM`, `FIND_DEVICE`, `CONFIG_THRESHOLD`): ghi `command_logs` trước, publish `fallguard/v1/devices/{device_id}/commands` QoS 1, trả 202 kèm `command_id`; thiết bị trả `command_ack` để chuyển `ACKED`/`REJECTED`. Lịch sử lệnh: `GET /api/devices/:id/commands`. Volume cũ cần chạy [migration 003](docs/DATABASE.md#migration-003--lệnh-downlink). Hợp đồng MQTT: [MQTT_TOPICS_SPEC.md](docs/MQTT_TOPICS_SPEC.md#lệnh-downlink--sp3-be-02); kiểm chứng: [SP3-BE-02](docs/VALIDATION.md#sp3-be-02--19122026). Firmware chưa xử lý lệnh.
+
+Telemetry và simulator (bổ sung cho dashboard SP2-FE-01/SP3-FE-01): backend nhận `fallguard/v1/devices/{device_id}/telemetry` (khoảng 2 giây một mẫu), phát Socket.io `TELEMETRY_UPDATE` rồi lưu `telemetry_logs`; `POST /api/simulator/runs` lưu lượt mô phỏng vào bảng riêng `simulator_runs` (volume cũ cần chạy [migration 004](docs/DATABASE.md#migration-004--lượt-chạy-virtual-simulator)). Hợp đồng: [MQTT_TOPICS_SPEC.md](docs/MQTT_TOPICS_SPEC.md#telemetry), [API_DOCUMENTATION.md](docs/API_DOCUMENTATION.md#post-apisimulatorruns); kiểm chứng: [VALIDATION.md](docs/VALIDATION.md#telemetry-realtime-và-simulator-api--19122026).
 
 Đã có bài nghiệm thu riêng `npm run test:mosquitto` dùng broker thật, không mock. Bài này **dừng/khởi động lại service Mosquitto local**; chỉ chạy với broker thử nghiệm ở `127.0.0.1`, đủ hai tài khoản thiết bị thật theo `.env.example`. Xem [kết quả và cách chạy nghiệm thu MQTT local](docs/VALIDATION.md#nghiệm-thu-mosquitto-thật-local--28102026).
 

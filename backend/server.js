@@ -1,6 +1,7 @@
 // [SP1-BE-01, SP2-BE-01, SP2-BE-02, SP3-BE-01 & SP3-BE-02] Phụ trách: Nguyễn Hữu Chính
-// Express + MQTT transport, PostgreSQL-backed REST API, fall-alert ingest + Socket.io gateway,
-// Telegram/Email fall notifications, downlink commands with command_ack and optional device heartbeat.
+// Express + MQTT transport, PostgreSQL-backed REST API, fall-alert and telemetry ingest + Socket.io
+// gateway, Telegram/Email fall notifications, downlink commands with command_ack, simulator run
+// storage and optional device heartbeat.
 const path = require('node:path');
 require('dotenv').config({ path: path.resolve(__dirname, '../.env') });
 const express = require('express');
@@ -8,6 +9,7 @@ const cors = require('cors');
 const { createMqttService } = require('./services/mqttService');
 const { createApiRouter, apiErrorHandler } = require('./routes/api');
 const { createAlertIngest } = require('./services/alertIngest');
+const { createTelemetryIngest } = require('./services/telemetryIngest');
 const { createCommandService } = require('./services/commandService');
 const { createSocketGateway } = require('./services/socketService');
 const { createWebhookAlert } = require('./services/webhookAlert');
@@ -55,6 +57,11 @@ function startServer({ env = process.env, logger = console, shutdownTimeoutMs = 
         },
     }) : undefined;
     if (!ingest) logger.warn('[Alert] Database not configured; fall alerts will not be stored or acknowledged');
+    // Live chart works without a database; samples are stored only when db exists.
+    const telemetry = createTelemetryIngest({
+        db, logger,
+        emitTelemetry: sample => socketGateway?.emitTelemetry(sample),
+    });
     // Commands are logged before publishing, so they also need the database.
     const commands = db ? createCommandService({
         db, logger,
@@ -69,11 +76,12 @@ function startServer({ env = process.env, logger = console, shutdownTimeoutMs = 
     const mqttService = createMqttService({ env, logger, onMessage(topic, data, packet) {
         heartbeat?.onMessage(topic, data, packet);
         ingest?.onMessage(topic, data, packet);
+        telemetry.onMessage(topic, data, packet);
         commands?.onMessage(topic, data, packet);
     } });
 
     async function stopHeartbeat() {
-        await Promise.all([heartbeat?.stop(), ingest?.stop(), commands?.stop()]);
+        await Promise.all([heartbeat?.stop(), ingest?.stop(), telemetry.stop(), commands?.stop()]);
         await webhookAlert.stop(); // After ingest, so alerts stored during drain are still queued.
         await latency.close();
     }

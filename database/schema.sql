@@ -2,6 +2,7 @@
 -- Lược đồ CSDL: devices, telemetry_logs, fall_events (kèm cột is_synced), command_logs
 -- [SP2-BE-01] Cột ingest của fall_events và chỉ mục chống trùng: xem database/migrations/001_fall_events_ingest.sql
 -- [SP3-BE-02] Cột vòng đời lệnh downlink của command_logs: xem database/migrations/003_command_logs.sql
+-- [SP3] Bảng simulator_runs cho Virtual Simulator: xem database/migrations/004_simulator_runs.sql
 
 CREATE TABLE IF NOT EXISTS devices (
     device_id VARCHAR(64) PRIMARY KEY,
@@ -59,3 +60,14 @@ CREATE TABLE IF NOT EXISTS command_logs (
 
 CREATE UNIQUE INDEX IF NOT EXISTS command_logs_command_id_uq ON command_logs (command_id);
 CREATE INDEX IF NOT EXISTS command_logs_device_created_idx ON command_logs (device_id, created_at DESC);
+
+-- [SP3] Lượt chạy Virtual Simulator, tách khỏi dữ liệu phần cứng: xem database/migrations/004_simulator_runs.sql
+CREATE TABLE IF NOT EXISTS simulator_runs (
+    run_id VARCHAR(64) PRIMARY KEY,
+    device_id VARCHAR(64) NOT NULL,
+    sample_count INT NOT NULL CHECK (sample_count > 0),
+    samples JSONB NOT NULL,
+    received_at TIMESTAMP NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS simulator_runs_device_received_idx ON simulator_runs (device_id, received_at DESC);
