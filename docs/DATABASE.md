@@ -75,3 +75,15 @@ Get-Content database/migrations/003_command_logs.sql | docker compose exec -T po
 ```
 
 Bản ghi cũ có `command_id`/`status` NULL, không vi phạm chỉ mục duy nhất và không hiện trong `GET /api/devices/:id/commands`. Backend chưa migrate sẽ trả 500 `INTERNAL_ERROR` khi gửi hoặc đọc lệnh. Schema chưa có ràng buộc `CHECK` cho `status`; giá trị do backend kiểm soát.
+
+## Migration 004 — lượt chạy Virtual Simulator
+
+Bảng mới `simulator_runs (run_id PK, device_id, sample_count, samples JSONB, received_at UTC)` và chỉ mục `simulator_runs_device_received_idx (device_id, received_at DESC)`. Bảng lưu các lượt gửi từ `POST /api/simulator/runs`. Dữ liệu mô phỏng **không** ghi vào `telemetry_logs`/`fall_events` và không có khóa ngoại tới `devices`, để simulator không tạo thiết bị thật và không lẫn vào KPI phần cứng. Database mới đã có trong `schema.sql`. Volume đã có dữ liệu chạy một lần:
+
+```powershell
+Get-Content database/migrations/004_simulator_runs.sql | docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U fallguard -d fallguard_db
+```
+
+Backend chưa migrate sẽ trả 500 `INTERNAL_ERROR` cho `POST /api/simulator/runs`; các API khác không bị ảnh hưởng.
+
+Telemetry MQTT giờ được ghi vào `telemetry_logs` có sẵn (không cần migration). Mỗi mẫu khoảng 2 giây một lần, tức khoảng 43.200 dòng/ngày cho mỗi thiết bị. Chỉ mục `(device_id, created_at)` cho bảng này nằm trong migration của Nam (`feat/sp3-nam-event-storage`); chưa có chính sách xóa dữ liệu cũ.

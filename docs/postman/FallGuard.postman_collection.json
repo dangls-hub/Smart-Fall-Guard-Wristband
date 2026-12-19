@@ -1827,6 +1827,123 @@
           ]
         }
       ]
+    },
+    {
+      "name": "Simulator — Lượt chạy Virtual Simulator",
+      "description": "POST /api/simulator/runs: lưu lượt mô phỏng vào simulator_runs (không vào telemetry_logs/fall_events). Biên nhận ở cấp ngoài cùng { run_id, status, duplicate, ... }. Chạy theo thứ tự: request đầu tạo run_id mới.",
+      "item": [
+        {
+          "name": "POST /api/simulator/runs — lượt mới",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"run_id\": \"{{simRunId}}\",\n  \"source\": \"simulator\",\n  \"samples\": [\n    {\n      \"device_id\": \"{{deviceId}}\",\n      \"sample_index\": 0,\n      \"elapsed_ms\": 0,\n      \"ax\": 0.09,\n      \"ay\": 0,\n      \"az\": 0.99,\n      \"svm\": 1,\n      \"pitch\": 5\n    },\n    {\n      \"device_id\": \"{{deviceId}}\",\n      \"sample_index\": 1,\n      \"elapsed_ms\": 200,\n      \"ax\": 0.09,\n      \"ay\": 0,\n      \"az\": 0.99,\n      \"svm\": 1,\n      \"pitch\": 5\n    },\n    {\n      \"device_id\": \"{{deviceId}}\",\n      \"sample_index\": 2,\n      \"elapsed_ms\": 400,\n      \"ax\": 0.09,\n      \"ay\": 0,\n      \"az\": 0.99,\n      \"svm\": 1,\n      \"pitch\": 5\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/simulator/runs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "simulator",
+                "runs"
+              ]
+            },
+            "description": "Tạo simRunId mới ({{$guid}}) rồi gửi 3 mẫu. 201, duplicate=false."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('simRunId', pm.variables.replaceIn('{{$guid}}'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 201', () => pm.response.to.have.status(201));",
+                  "pm.test('top-level receipt', () => {",
+                  "    const r = pm.response.json();",
+                  "    pm.expect(r.run_id).to.eql(pm.collectionVariables.get('simRunId'));",
+                  "    pm.expect(r.status).to.eql('STORED');",
+                  "    pm.expect(r.duplicate).to.eql(false);",
+                  "    pm.expect(r.sample_count).to.eql(3);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /api/simulator/runs — gửi lại cùng run_id",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"run_id\": \"{{simRunId}}\",\n  \"source\": \"simulator\",\n  \"samples\": [\n    {\n      \"device_id\": \"{{deviceId}}\",\n      \"sample_index\": 0,\n      \"elapsed_ms\": 0,\n      \"ax\": 0.09,\n      \"ay\": 0,\n      \"az\": 0.99,\n      \"svm\": 1,\n      \"pitch\": 5\n    },\n    {\n      \"device_id\": \"{{deviceId}}\",\n      \"sample_index\": 1,\n      \"elapsed_ms\": 200,\n      \"ax\": 0.09,\n      \"ay\": 0,\n      \"az\": 0.99,\n      \"svm\": 1,\n      \"pitch\": 5\n    },\n    {\n      \"device_id\": \"{{deviceId}}\",\n      \"sample_index\": 2,\n      \"elapsed_ms\": 400,\n      \"ax\": 0.09,\n      \"ay\": 0,\n      \"az\": 0.99,\n      \"svm\": 1,\n      \"pitch\": 5\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/simulator/runs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "simulator",
+                "runs"
+              ]
+            },
+            "description": "Gửi lại đúng lượt trước. 200, duplicate=true, không lưu lần hai."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('top-level receipt', () => {",
+                  "    const r = pm.response.json();",
+                  "    pm.expect(r.run_id).to.eql(pm.collectionVariables.get('simRunId'));",
+                  "    pm.expect(r.status).to.eql('STORED');",
+                  "    pm.expect(r.duplicate).to.eql(true);",
+                  "    pm.expect(r.sample_count).to.eql(3);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
     }
   ],
   "variable": [
