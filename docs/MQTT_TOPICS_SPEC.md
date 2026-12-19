@@ -1,6 +1,6 @@
 # Hợp đồng MQTT mục tiêu
 
-Backend subscribe `fallguard/v1/devices/+/+`, log topic/JSON và bỏ qua JSON lỗi. SP2-INF-02 ghi heartbeat ONLINE vào PostgreSQL khi bật `HEARTBEAT_ENABLED=true`. SP2-BE-01 xử lý `alert`: kiểm tra payload, lưu PostgreSQL chống trùng theo `(device_id, event_id)`, publish `event_ack` sau commit và phát Socket.io; chi tiết trong [REALTIME_ALERTS.md](REALTIME_ALERTS.md). Lưu telemetry, `sync` gửi bù, `commands`/`command_ack` và firmware tương ứng vẫn là kế hoạch.
+Backend subscribe `fallguard/v1/devices/+/+`, log topic/JSON và bỏ qua JSON lỗi. SP2-INF-02 ghi heartbeat ONLINE vào PostgreSQL khi bật `HEARTBEAT_ENABLED=true`. SP2-BE-01 xử lý `alert`: kiểm tra payload, lưu PostgreSQL chống trùng theo `(device_id, event_id)`, publish `event_ack` sau commit và phát Socket.io; chi tiết trong [REALTIME_ALERTS.md](REALTIME_ALERTS.md). SP3-BE-02 publish `commands` từ `POST /api/devices/:id/command` và xử lý `command_ack` (mục [Lệnh downlink](#lệnh-downlink--sp3-be-02)). Lưu telemetry, `sync` gửi bù và firmware tương ứng vẫn là kế hoạch.
 
 Prefix: fallguard/v1/devices/{device_id}. Username mỗi thiết bị bằng device_id; backend dùng fallguard_backend. ID chỉ dùng chữ, số, dấu gạch dưới/gạch ngang; không chứa /, +, #. Server phải đối chiếu ID trong payload với ID trong topic.
 
@@ -37,6 +37,61 @@ ACK: {"event_id":"...","status":"STORED"}. Backend cần UNIQUE(device_id,event_
 Queue lưu cả sự kiện online trước lần gửi đầu tiên, có giới hạn và chính sách khi đầy; không ghi telemetry 50 Hz vào flash. Chưa có bảo đảm cảnh báo từ xa trong thời gian mạng mất. Dashboard phân biệt occurred_at và received_at cho dữ liệu gửi bù.
 
 Lệnh có action thuộc CANCEL_ALARM, FIND_DEVICE, CONFIG_THRESHOLD. Bắt buộc kiểm tra kiểu/khoảng params, command_id, thời hạn; từ chối retained command. Lệnh trùng không áp dụng lặp tác dụng phụ. CANCEL_ALARM tắt còi, không tự resolve sự kiện.
+
+## Lệnh downlink — SP3-BE-02
+
+Backend publish `fallguard/v1/devices/{device_id}/commands`, QoS 1, **không retain**, sau khi đã ghi lệnh vào `command_logs`:
+
+```json
+{
+  "command_id": "577da507-b54f-4d9e-b8e9-cd5a0eabb1d0",
+  "device_id": "esp32_001",
+  "action": "CONFIG_THRESHOLD",
+  "params": { "impact_g": 3.0 },
+  "issued_at": "2026-12-19T10:00:00.000Z",
+  "expires_at": "2026-12-19T10:01:00.000Z"
+}
+```
+
+| Trường | Quy tắc |
+|---|---|
+| `command_id` | UUID do backend tạo; khóa chống trùng phía thiết bị |
+| `device_id` | Trùng `{device_id}` trên topic; thiết bị bỏ qua nếu khác |
+| `action` | `CANCEL_ALARM`, `FIND_DEVICE` hoặc `CONFIG_THRESHOLD` |
+| `params` | `CANCEL_ALARM`: `{}` hoặc `{ "event_id" }`; `FIND_DEVICE`: `{}`; `CONFIG_THRESHOLD`: một hoặc nhiều khóa `free_fall_g` (0,1–1,0), `impact_g` (1,5–7,5), `posture_deg` (15–90), `inactivity_ms` (số nguyên 1000–10000). Backend đã kiểm tra, firmware vẫn phải kiểm tra lại |
+| `issued_at`, `expires_at` | UTC ISO-8601; `expires_at` = `issued_at` + 60 giây |
+
+Thiết bị trả `fallguard/v1/devices/{device_id}/command_ack`, QoS 1, không retain:
+
+```json
+{ "command_id": "577da507-b54f-4d9e-b8e9-cd5a0eabb1d0", "device_id": "esp32_001", "status": "APPLIED" }
+```
+
+```json
+{ "command_id": "577da507-b54f-4d9e-b8e9-cd5a0eabb1d0", "device_id": "esp32_001", "status": "REJECTED", "reason": "EXPIRED" }
+```
+
+| Trường | Bắt buộc | Quy tắc |
+|---|---|---|
+| `command_id` | Có | Giữ nguyên từ lệnh |
+| `device_id` | Có | Trùng `{device_id}` trên topic |
+| `status` | Có | `APPLIED` (đã thực hiện) hoặc `REJECTED` (không thực hiện) |
+| `reason` | Không | Mã `A–Z`, `0–9`, `_`, tối đa 64 ký tự, ví dụ `EXPIRED`, `INVALID_PARAMS`, `UNSUPPORTED`; hoặc `null` |
+
+Yêu cầu phía firmware:
+
+- Bỏ qua bản tin retained trên `commands`. Khi đồng hồ đã đồng bộ, từ chối lệnh quá `expires_at` bằng `REJECTED`/`EXPIRED`. Khi chưa đồng bộ giờ, chỉ dựa vào `command_id` và ghi chú giới hạn này.
+- Nhớ các `command_id` gần nhất: lệnh nhận lặp (QoS 1 redelivery) không bíp/ghi ngưỡng lần hai nhưng vẫn gửi lại cùng `command_ack`.
+- Chỉ gửi `APPLIED` sau khi tác dụng đã xảy ra (còi đã tắt, ngưỡng đã ghi). PUBACK của MQTT không phải bằng chứng thiết bị đã làm.
+
+Backend xử lý `command_ack`:
+
+- Bỏ qua bản tin retained, JSON sai quy tắc, `device_id` khác topic; ghi log lý do.
+- Cập nhật `command_logs` theo `(command_id, device_id)`: `APPLIED` → `ACKED`, `REJECTED` → `REJECTED`, ghi `acked_at` (giờ backend nhận, UTC) và `reason`.
+- Ack đầu tiên được ghi, kể cả khi lệnh đã `TIMEOUT`/`FAILED`. Ack trùng hoặc `command_id` không tồn tại không thay đổi dữ liệu. Không gửi phản hồi ngược lại thiết bị.
+- Tối đa 100 ack đang ghi đồng thời; shutdown chờ các ghi đang chạy xong rồi mới đóng pool.
+
+ACL hiện có đã đủ: thiết bị `read .../%u/commands`, `write .../%u/command_ack`; `fallguard_backend` `write .../+/commands`, `read .../+/command_ack`. SP3-BE-02 không đổi `broker/acl.conf`.
 
 Heartbeat sử dụng `{"device_id":"esp32_001","status":"ONLINE"}`. Backend đối chiếu ID trong payload với ID trên topic, bỏ qua bản tin phát lại với cờ retained và lưu thời gian backend nhận bản tin mới vào `last_seen`. Bản tin ONLINE được broker chuyển trực tiếp tới subscriber hiện tại vẫn là heartbeat hợp lệ. Backend quét mỗi 5 giây và đánh dấu OFFLINE khi đã qua ít nhất 15 giây kể từ heartbeat cuối.
 

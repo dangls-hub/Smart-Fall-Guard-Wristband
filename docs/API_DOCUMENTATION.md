@@ -1,6 +1,6 @@
-# REST API — SP2-BE-02
+# REST API — SP2-BE-02 & SP3-BE-02
 
-Phụ trách: Nguyễn Hữu Chính. Bốn endpoint dưới đây **đọc/ghi PostgreSQL thật** qua `database/db_helper.js`, dùng chung pool với heartbeat. Backend local mặc định `http://127.0.0.1:5000`, frontend `http://localhost:5173`. Chưa có xác thực/phân quyền: giữ backend ở loopback (xem cuối tài liệu).
+Phụ trách: Nguyễn Hữu Chính. Các endpoint dưới đây **đọc/ghi PostgreSQL thật** qua `database/db_helper.js`, dùng chung pool với heartbeat. Backend local mặc định `http://127.0.0.1:5000`, frontend `http://localhost:5173`. Chưa có xác thực/phân quyền: giữ backend ở loopback (xem cuối tài liệu).
 
 ## Tóm tắt
 
@@ -10,6 +10,8 @@ Phụ trách: Nguyễn Hữu Chính. Bốn endpoint dưới đây **đọc/ghi P
 | GET | `/api/devices/:id/telemetry` | 50 mẫu gia tốc gần nhất để vẽ đồ thị ban đầu | 200 |
 | GET | `/api/events` | Nhật ký ngã trong ngày (giờ Việt Nam) | 200 |
 | POST | `/api/events/:id/resolve` | Đánh dấu sự kiện đã được hỗ trợ an toàn | 200 |
+| POST | `/api/devices/:id/command` | Gửi lệnh downlink (SP3-BE-02) qua MQTT | 202 |
+| GET | `/api/devices/:id/commands` | 20 lệnh gần nhất của thiết bị và trạng thái | 200 |
 
 Mọi response là JSON. Thành công: `{ "data": ..., "meta"?: ... }`. Lỗi: `{ "error": { "code", "message" } }`. Thời gian trả về dạng ISO-8601 UTC (`...Z`).
 
@@ -131,7 +133,97 @@ curl.exe -s -X POST http://127.0.0.1:5000/api/events/10/resolve
 | Không có sự kiện | 404 | `EVENT_NOT_FOUND` |
 | Body không phải JSON | 400 | `INVALID_JSON` |
 
-**Giới hạn:** schema chưa có `resolved_at`/`resolved_by`, nên chưa lưu vết ai xử lý và lúc nào. Resolve không gửi `CANCEL_ALARM` xuống thiết bị (lệnh downlink thuộc SP3-BE-02).
+**Giới hạn:** schema chưa có `resolved_at`/`resolved_by`, nên chưa lưu vết ai xử lý và lúc nào. Resolve không gửi `CANCEL_ALARM` xuống thiết bị; dashboard gọi riêng `POST /api/devices/:id/command` nếu cần tắt còi.
+
+## POST /api/devices/:id/command
+
+SP3-BE-02. Ghi lệnh vào `command_logs` (trạng thái `PENDING`) **trước**, rồi publish JSON lên `fallguard/v1/devices/{id}/commands` với QoS 1, không retain. Khi broker trả PUBACK, lệnh chuyển `SENT` và API trả **202**. `SENT` chỉ có nghĩa broker đã nhận; thiết bị đã thực hiện hay chưa xem qua `command_ack` (trạng thái `ACKED`/`REJECTED`) bằng `GET /api/devices/:id/commands`. Payload MQTT và `command_ack`: [MQTT_TOPICS_SPEC.md](MQTT_TOPICS_SPEC.md#lệnh-downlink--sp3-be-02).
+
+Body chỉ gồm `action` và `params` (khóa lạ → 400):
+
+| `action` | `params` | Ý nghĩa trên thiết bị |
+|---|---|---|
+| `CANCEL_ALARM` | Bỏ trống, `{}` hoặc `{ "event_id": "..." }` (cùng quy tắc ID với `alert`) | Tắt còi/LED; **không** resolve sự kiện |
+| `FIND_DEVICE` | Bỏ trống hoặc `{}` | Bíp 3 lần và nháy đèn để tìm vòng tay |
+| `CONFIG_THRESHOLD` | Ít nhất một khóa trong bảng dưới, không nhận khóa khác | Cập nhật ngưỡng FSM không cần nạp lại code |
+
+| Khóa `CONFIG_THRESHOLD` | Kiểu | Khoảng cho phép | Mặc định FSM (README) |
+|---|---|---|---|
+| `free_fall_g` | số | 0,1 – 1,0 g | 0,5 g |
+| `impact_g` | số | 1,5 – 7,5 g (cảm biến ±8 g) | 2,8 g |
+| `posture_deg` | số | 15 – 90° | 45° |
+| `inactivity_ms` | số nguyên | 1000 – 10000 ms | 3000 ms |
+
+Hai khoảng `free_fall_g` và `impact_g` không giao nhau nên ngưỡng rơi tự do luôn nhỏ hơn ngưỡng va chạm. Thời gian chờ hủy 15 giây không cấu hình từ xa.
+
+```powershell
+curl.exe -s -X POST http://127.0.0.1:5000/api/devices/esp32_001/command -H "Content-Type: application/json" -d '{\"action\":\"CONFIG_THRESHOLD\",\"params\":{\"impact_g\":3.0}}'
+```
+
+```json
+{
+  "data": {
+    "command_id": "577da507-b54f-4d9e-b8e9-cd5a0eabb1d0",
+    "device_id": "esp32_001",
+    "action": "CONFIG_THRESHOLD",
+    "params": { "impact_g": 3 },
+    "status": "SENT",
+    "reason": null,
+    "created_at": "2026-12-19T10:00:00.000Z",
+    "expires_at": "2026-12-19T10:01:00.000Z",
+    "sent_at": "2026-12-19T10:00:00.015Z",
+    "acked_at": null
+  }
+}
+```
+
+- `command_id` là UUID do backend tạo (`crypto.randomUUID`). Mỗi lần gọi tạo một lệnh mới; client không tự retry khi đã nhận 202.
+- `expires_at` = `created_at` + 60 giây. Quá hạn chưa có `command_ack` thì lệnh được báo `TIMEOUT` khi đọc lịch sử.
+- Trường hợp hiếm: đã publish nhưng không cập nhật được `SENT` (CSDL vừa mất kết nối) thì vẫn trả 202 với `status: "PENDING"`, vì lệnh đã tới broker.
+
+| Trường hợp | Status | `error.code` |
+|---|---|---|
+| `device_id` sai định dạng | 400 | `INVALID_DEVICE_ID` |
+| Body không phải object hoặc có khóa ngoài `action`/`params` | 400 | `INVALID_COMMAND` |
+| `action` thiếu hoặc ngoài whitelist | 400 | `INVALID_ACTION` |
+| `params` sai kiểu, ngoài khoảng hoặc có khóa lạ | 400 | `INVALID_PARAMS` |
+| Body không phải JSON | 400 | `INVALID_JSON` |
+| Thiết bị không tồn tại (không ghi log lệnh) | 404 | `DEVICE_NOT_FOUND` |
+| Backend chưa kết nối broker, publish lỗi hoặc không có PUBACK sau 3 giây; lệnh được ghi `FAILED` | 503 | `MQTT_UNAVAILABLE` |
+| CSDL chưa cấu hình/không truy cập được | 503 | `DATABASE_NOT_CONFIGURED` / `DATABASE_UNAVAILABLE` |
+
+Khi backend mất kết nối broker, lệnh bị từ chối ngay thay vì xếp vào hàng đợi offline của MQTT.js, để thiết bị không nhận lệnh cũ sau khi nối lại. Trường hợp timeout PUBACK 3 giây, gói QoS 1 có thể vẫn tới thiết bị sau đó; nếu thiết bị trả `command_ack`, trạng thái thật được ghi đè lên `FAILED`.
+
+## GET /api/devices/:id/commands
+
+Trả 20 lệnh gần nhất (có `command_id`), **mới → cũ**, cùng dạng phần tử với response của POST. Trước khi đọc, các lệnh `PENDING`/`SENT` đã quá `expires_at` được chuyển `TIMEOUT` (timeout lười, không có job nền).
+
+```powershell
+curl.exe -s http://127.0.0.1:5000/api/devices/esp32_001/commands
+```
+
+```json
+{
+  "data": [
+    { "command_id": "577da507-b54f-4d9e-b8e9-cd5a0eabb1d0", "device_id": "esp32_001", "action": "FIND_DEVICE",
+      "params": {}, "status": "ACKED", "reason": null, "created_at": "2026-12-19T10:00:00.000Z",
+      "expires_at": "2026-12-19T10:01:00.000Z", "sent_at": "2026-12-19T10:00:00.015Z",
+      "acked_at": "2026-12-19T10:00:00.420Z" }
+  ],
+  "meta": { "device_id": "esp32_001", "limit": 20 }
+}
+```
+
+| `status` | Ý nghĩa |
+|---|---|
+| `PENDING` | Đã ghi CSDL, đang publish |
+| `SENT` | Broker đã nhận (PUBACK), chờ thiết bị |
+| `ACKED` | Thiết bị báo `APPLIED` |
+| `REJECTED` | Thiết bị từ chối; `reason` là mã do thiết bị gửi (ví dụ `EXPIRED`) |
+| `FAILED` | Backend không publish được; `reason = "PUBLISH_FAILED"` |
+| `TIMEOUT` | Quá `expires_at` chưa có `command_ack` |
+
+`command_ack` đầu tiên được ghi nhận, kể cả khi lệnh đang `FAILED`/`TIMEOUT` (phản ánh việc thiết bị thật sự đã làm). Sau `ACKED`/`REJECTED`, ack trùng bị bỏ qua. Lỗi 400/404/503 giống bảng của POST.
 
 ## Lỗi chung
 
@@ -148,17 +240,13 @@ Message lỗi và log backend là chuỗi cố định: không trả SQL, giá t
 
 - `npm test`: chạy kiểm thử HTTP thật với CSDL giả lập (`test/api.test.js`).
 - `npm run test:api-postgres`: chạy SQL trên PostgreSQL thật, dùng database thử dùng một lần. Đặt `API_TEST_DB` và `POSTGRES_DB` cùng tên `fallguard_api_*`, `DB_HOST=127.0.0.1`. Test chỉ ghi dữ liệu có `device_id` ngẫu nhiên và xóa sau khi chạy.
+- `npm test` cũng gồm `test/commandApi.test.js` và `test/commandService.test.js` (lệnh downlink với CSDL/MQTT giả lập).
+- `npm run test:command-postgres`: lệnh downlink đầu-cuối qua `server.js` với PostgreSQL thật và peer MQTT loopback. Đặt `COMMAND_TEST_DB` và `POSTGRES_DB` cùng tên `fallguard_command_*`, `DB_HOST=127.0.0.1`. Test chạy migration 001/003 hai lần và xóa dữ liệu thử sau khi chạy.
 
-Xem [kết quả kiểm chứng SP2-BE-02](VALIDATION.md#sp2-be-02--18122026).
-
-## Endpoint Spiral sau — chưa khai báo
-
-| Endpoint | Task | Ghi chú |
-|---|---|---|
-| POST `/api/devices/:id/command` | SP3-BE-02 | Whitelist action/params; trả `command_id`, chờ `command_ack` |
+Xem [kết quả kiểm chứng SP2-BE-02](VALIDATION.md#sp2-be-02--18122026) và [SP3-BE-02](VALIDATION.md#sp3-be-02--19122026).
 
 Socket event `EMERGENCY_FALL_DETECTED` (SP2-BE-01): xem [REALTIME_ALERTS.md](REALTIME_ALERTS.md). Client reconnect nên nạp lại sự kiện bằng `GET /api/events` để không chỉ phụ thuộc push.
 
 ## Yêu cầu trước khi mở API ra ngoài
 
-Trước khi mở LAN/Internet: xác thực phiên/token, kiểm tra quyền người giám hộ theo thiết bị trên mọi endpoint (đặc biệt resolve) và Socket.io room, HTTPS/WSS, giới hạn payload/rate. Hiện mọi client gọi được backend đều đọc được mọi thiết bị và resolve được mọi sự kiện. CORS không thay thế xác thực. Không để frontend dùng credentials broker/backend.
+Trước khi mở LAN/Internet: xác thực phiên/token, kiểm tra quyền người giám hộ theo thiết bị trên mọi endpoint (đặc biệt resolve) và Socket.io room, HTTPS/WSS, giới hạn payload/rate. Hiện mọi client gọi được backend đều đọc được mọi thiết bị, resolve được mọi sự kiện và **gửi được lệnh tới mọi thiết bị** (kể cả `CONFIG_THRESHOLD`). Chưa có giới hạn tần suất gửi lệnh. CORS không thay thế xác thực. Không để frontend dùng credentials broker/backend.
