@@ -12,7 +12,8 @@
     "test:postgres": "node --test test/postgres.integration.js",
     "test:api-postgres": "node --test test/api.integration.js",
     "test:alert-postgres": "node --test test/alert.integration.js",
-    "test:command-postgres": "node --test test/command.integration.js"
+    "test:command-postgres": "node --test test/command.integration.js",
+    "latency:report": "node scripts/latency_report.js"
   },
   "dependencies": {
     "cors": "^2.8.5",

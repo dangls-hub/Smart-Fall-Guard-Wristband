@@ -15,6 +15,23 @@ Phụ trách: Nguyễn Hữu Chính. Các endpoint dưới đây **đọc/ghi Po
 
 Mọi response là JSON. Thành công: `{ "data": ..., "meta"?: ... }`. Lỗi: `{ "error": { "code", "message" } }`. Thời gian trả về dạng ISO-8601 UTC (`...Z`).
 
+## Postman
+
+Collection Postman v2.1 cho mọi endpoint ở trên: [`postman/FallGuard.postman_collection.json`](postman/FallGuard.postman_collection.json), environment [`postman/FallGuard.postman_environment.json`](postman/FallGuard.postman_environment.json) (chỉ có `baseUrl`, mặc định `http://127.0.0.1:5000`).
+
+- Import cả hai tệp vào Postman và chọn environment **FallGuard local**.
+- Mỗi request có body mẫu, response mẫu cho các mã lỗi trong tài liệu này, và test script kiểm tra status cùng dạng JSON.
+- Các ca lỗi 400/404 là request riêng.
+- Biến `deviceId`, `eventId` tự lấy từ `GET /api/devices` và `GET /api/events` khi có dữ liệu. Chạy theo thứ tự trong collection.
+- Backend chưa có endpoint health/liveness riêng.
+- Thư mục **SP3-BE-02** chứa lệnh downlink. POST trả 202 khi backend đang kết nối MQTT broker; không có broker thì trả 503 `MQTT_UNAVAILABLE`.
+
+Chạy bằng dòng lệnh:
+
+```powershell
+npx -y newman@6 run docs/postman/FallGuard.postman_collection.json -e docs/postman/FallGuard.postman_environment.json --folder Devices --folder Events
+```
+
 ## Cấu hình
 
 Backend tạo pool khi `.env` có đủ `DB_HOST`, `DB_PORT`, `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` (hoặc khi `HEARTBEAT_ENABLED=true`, khi đó thiếu cấu hình là lỗi khởi động). Pool kết nối lười: PostgreSQL tạm dừng không chặn HTTP/MQTT khởi động; API trả 503 cho đến khi CSDL sẵn sàng. Timeout: kết nối 1,5 s, statement 2 s, query 3 s.

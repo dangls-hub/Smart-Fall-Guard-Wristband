@@ -1,0 +1,18 @@
+{"kind":"note","synthetic":true,"text":"SYNTHETIC backend console log for latency_report unit tests. NOT a measurement."}
+[Latency] {"kind":"clock","src":"backend","offset_ms":0,"uncertainty_ms":1,"method":"SYNTHETIC"}
+Smart Fall-Guard backend running at http://127.0.0.1:5000
+[Latency] Point B logging enabled (console)
+[Latency] {"src":"backend","point":"B","event_id":"evt-s1","device_id":"esp32_001","source":"hardware","t_ms":1766052018700,"mono_ms":500}
+[Latency] {"src":"backend","point":"D","event_id":"evt-s1","device_id":"esp32_001","source":"hardware","duplicate":false,"t_ms":1766052018704,"mono_ms":504}
+[Latency] {"src":"backend","point":"B_emit","event_id":"evt-s1","device_id":"esp32_001","source":"hardware","t_ms":1766052018705,"mono_ms":505.5}
+[Alert] Stored and emitted esp32_001/evt-s1 in 5.5 ms
+[Latency] {"src":"backend","point":"B","event_id":"evt-s2","device_id":"esp32_001","source":"hardware","t_ms":1766052118400,"mono_ms":1000}
+[Latency] {"src":"backend","point":"D","event_id":"evt-s2","device_id":"esp32_001","source":"hardware","duplicate":false,"t_ms":1766052118404,"mono_ms":1004}
+[Latency] {"src":"backend","point":"B_emit","event_id":"evt-s2","device_id":"esp32_001","source":"hardware","t_ms":1766052118406,"mono_ms":1006}
+[Latency] {"src":"backend","point":"B","event_id":"evt-s2","device_id":"esp32_001","source":"hardware","t_ms":1766052119400,"mono_ms":2000}
+[Latency] {"src":"backend","point":"D","event_id":"evt-s2","device_id":"esp32_001","source":"hardware","duplicate":true,"t_ms":1766052119403,"mono_ms":2003}
+[Latency] {"src":"backend","point":"B","event_id":"evt-s3","device_id":"esp32_001","source":"hardware","t_ms":1766052218300,"mono_ms":3000}
+[Latency] {"src":"backend","point":"B_emit","event_id":"evt-s3","device_id":"esp32_001","source":"hardware","t_ms":1766052218304,"mono_ms":3004}
+[Latency] {"src":"backend","point":"B","event_id":"evt-s4","device_id":"sim_001","source":"simulator","t_ms":1766052300000,"mono_ms":4000}
+[Latency] {"src":"backend","point":"B_emit","event_id":"evt-s4","device_id":"sim_001","source":"simulator","t_ms":1766052300003,"mono_ms":4003}
+[Latency] {"src":"backend","point":"B","event_id":"bad","t_ms":"not-a-number"}

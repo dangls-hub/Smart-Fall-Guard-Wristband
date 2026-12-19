@@ -1,0 +1,4 @@
+{"kind":"note","synthetic":true,"text":"SYNTHETIC dashboard log for latency_report unit tests. NOT a measurement."}
+{"src":"dashboard","point":"C","event_id":"evt-s1","device_id":"esp32_001","t_ms":1766052018800}
+{"src":"dashboard","point":"C","event_id":"evt-s2","device_id":"esp32_001","t_ms":1766052118650}
+{"src":"dashboard","point":"C","event_id":"evt-s4","device_id":"sim_001","t_ms":1766052300150}

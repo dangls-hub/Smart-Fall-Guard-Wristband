@@ -18,3 +18,5 @@ Không trừ uptime ESP32 với timestamp server/browser. Ghi UTC đồng bộ v
 Ghi từng lần, trung bình, p95, tối đa, số lần timeout/mất cảnh báo và sai số đo. Tách ca gửi bù offline khỏi latency online. HTTP thành công từ Telegram/email chưa chứng minh người thân đã nhận.
 
 LATENCY_TEST_RESULTS.xlsx hiện là tệp rỗng; chỉ thay bằng bảng dữ liệu thật sau đo.
+
+Công cụ thu log và tính kết quả (mốc B trong backend bật bằng `LATENCY_LOG=1`, định dạng log cho A0/A1/C, script ghép theo event_id và xuất CSV): xem [LATENCY_TOOLING.md](LATENCY_TOOLING.md).

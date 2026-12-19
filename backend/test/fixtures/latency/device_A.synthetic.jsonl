@@ -1,0 +1,8 @@
+{"kind":"note","synthetic":true,"text":"SYNTHETIC test data for latency_report unit tests. NOT a measurement."}
+{"kind":"clock","src":"device","offset_ms":20,"uncertainty_ms":10,"method":"SYNTHETIC"}
+{"src":"device","point":"A0","event_id":"evt-s1","device_id":"esp32_001","source":"hardware","boot_id":"boot-1","t_ms":1766052000020,"mono_ms":10000}
+{"src":"device","point":"A1","event_id":"evt-s1","device_id":"esp32_001","source":"hardware","boot_id":"boot-1","t_ms":1766052018520,"mono_ms":28500}
+{"src":"device","point":"A0","event_id":"evt-s2","device_id":"esp32_001","source":"hardware","boot_id":"boot-1","t_ms":1766052100020,"mono_ms":50000}
+{"src":"device","point":"A1","event_id":"evt-s2","device_id":"esp32_001","source":"hardware","boot_id":"boot-1","t_ms":1766052118020,"mono_ms":68000}
+{"src":"device","point":"A0","event_id":"evt-s3","device_id":"esp32_001","source":"hardware","boot_id":"boot-1","t_ms":1766052200020,"mono_ms":150000}
+{"src":"device","point":"A1","event_id":"evt-s3","device_id":"esp32_001","source":"hardware","boot_id":"boot-1","t_ms":1766052218020,"mono_ms":168000}
