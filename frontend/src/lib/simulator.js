@@ -1,4 +1,4 @@
-﻿export function scenarioSamples(kind, deviceId, runId) {
+export function scenarioSamples(kind, deviceId, runId) {
   return Array.from({ length: 30 }, (_, i) => {
     let svm = 1 + 0.15 * Math.sin(i);
     let pitch = 5 * Math.sin(i);
@@ -20,6 +20,6 @@ export async function sendCommand(base, deviceId, action, params = {}) {
   });
   if (!response.ok) throw new Error(`Máy chủ trả HTTP ${response.status}.`);
   const body = await response.json();
-  if (typeof body.command_id !== 'string' || !body.command_id) throw new Error('Máy chủ chưa trả command_id hợp lệ.');
-  return body;
+  if (typeof body?.data?.command_id !== 'string' || !body.data.command_id.trim()) throw new Error('Máy chủ chưa trả command_id hợp lệ.');
+  return body.data;
 }
