@@ -88,10 +88,16 @@ curl.exe -s "http://127.0.0.1:5000/api/events?date=2026-11-09"
     {
       "id": 10,
       "device_id": "esp32_001",
+      "event_id": "4b5494d2-5518-4c9d-a60c-ae036179a413",
+      "source": "hardware",
+      "boot_id": "boot-001",
+      "uptime_ms": 25000,
       "svm_peak": 3.42,
       "pitch_angle": 68,
       "is_resolved": false,
       "is_synced": false,
+      "occurred_at": null,
+      "received_at": "2026-12-18T09:22:23.480Z",
       "created_at": "2026-12-18T09:22:23.485Z"
     }
   ],
@@ -101,7 +107,7 @@ curl.exe -s "http://127.0.0.1:5000/api/events?date=2026-11-09"
 
 `date` sai định dạng, không phải ngày có thật (ví dụ `2026-02-30`) hoặc bị lặp → 400 `INVALID_DATE`.
 
-`id` là khóa `SERIAL` của `fall_events`, không phải MQTT `event_id`. `created_at` hiện là thời điểm **ghi vào CSDL**; schema nền chưa có `event_id`, `occurred_at`/`received_at` (xem `ARCHITECTURE_REVIEW.md`). Sự kiện gửi bù sẽ được xếp theo thời điểm ghi cho đến khi có migration đó. Hiện chưa có luồng ingest alert MQTT → `fall_events` (thuộc SP2-BE-01).
+`id` là khóa `SERIAL` dùng cho resolve; `event_id` là ID do thiết bị tạo (MQTT). Mỗi phần tử có cùng dạng với payload Socket.io `EMERGENCY_FALL_DETECTED`, xem [REALTIME_ALERTS.md](REALTIME_ALERTS.md). `received_at` là lúc backend nhận MQTT, `occurred_at` là giờ thiết bị báo (có thể `null`), `created_at` là lúc ghi CSDL; lọc theo ngày dùng `created_at`. Sự kiện cũ trước migration có các cột ingest là `null`. Cần chạy [migration 001](DATABASE.md#migration-001--ingest-cảnh-báo-ngã) trên volume cũ.
 
 ## POST /api/events/:id/resolve
 
@@ -151,7 +157,7 @@ Xem [kết quả kiểm chứng SP2-BE-02](VALIDATION.md#sp2-be-02--18122026).
 |---|---|---|
 | POST `/api/devices/:id/command` | SP3-BE-02 | Whitelist action/params; trả `command_id`, chờ `command_ack` |
 
-Socket event `EMERGENCY_FALL_DETECTED` (SP2-BE-01) chưa triển khai. Khi có, client reconnect nên nạp lại sự kiện chưa xử lý bằng `GET /api/events` để không chỉ phụ thuộc push.
+Socket event `EMERGENCY_FALL_DETECTED` (SP2-BE-01): xem [REALTIME_ALERTS.md](REALTIME_ALERTS.md). Client reconnect nên nạp lại sự kiện bằng `GET /api/events` để không chỉ phụ thuộc push.
 
 ## Yêu cầu trước khi mở API ra ngoài
 

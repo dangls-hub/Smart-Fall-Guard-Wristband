@@ -54,4 +54,14 @@ Compose mount `database/schema.sql` vào init directory; script chỉ tự chạ
 
 Đổi mật khẩu trong `.env` không tự đổi mật khẩu role đã được tạo trong volume. Lỗi `28P01` cần đối chiếu credentials với role thực tế. `ECONNREFUSED` thường cần kiểm tra service/cổng; nếu dùng cổng host khác, cập nhật `DB_PORT` cho backend.
 
-Schema nền chưa có `event_id`, ràng buộc chống trùng và thời điểm xảy ra/nhận riêng. Chúng thuộc bước triển khai ingest/offline tiếp theo. Kết quả hiện có không chứng minh init trên volume mới, persistence qua restart hoặc luồng MQTT → CSDL → ACK.
+## Migration 001 — ingest cảnh báo ngã
+
+SP2-BE-01 thêm vào `fall_events` các cột `event_id`, `source`, `boot_id`, `uptime_ms`, `occurred_at`, `received_at` (UTC) và chỉ mục duy nhất `fall_events_device_event_uq (device_id, event_id)` để chống trùng. Database mới đã có trong `schema.sql`. Volume đã có dữ liệu chạy một lần từ gốc repo (chạy lại không lỗi, không xóa dữ liệu):
+
+```powershell
+Get-Content database/migrations/001_fall_events_ingest.sql | docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U fallguard -d fallguard_db
+```
+
+Đổi `-U`/`-d` nếu `.env` dùng tên khác. Bản ghi cũ có `event_id` NULL, không vi phạm chỉ mục duy nhất. Sau migration, `GET /api/events` trả thêm các cột trên; backend chưa migrate sẽ trả 500 khi đọc sự kiện. Đã kiểm thử trên schema nền cũ và schema mới, xem [VALIDATION.md](VALIDATION.md#sp2-be-01--18122026).
+
+Kết quả hiện có chưa chứng minh persistence qua restart PostgreSQL hoặc luồng `sync` gửi bù offline (Spiral 3).

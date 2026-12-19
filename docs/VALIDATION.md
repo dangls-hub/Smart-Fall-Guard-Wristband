@@ -279,3 +279,67 @@ Môi trường kiểm thử: Linux, Node.js 22.22.1, PostgreSQL 17 Alpine trong 
 - `node --test backend/test/heartbeat.integration.js` đạt **1/1**, chuyển OFFLINE sau **19,755 giây**, shutdown hoàn tất. Bài này dùng peer MQTT qua TCP và PostgreSQL thật, không kiểm chứng Mosquitto/TLS.
 
 Không chạy lại nghiệm thu Mosquitto. Không tự chuyển đổi timestamp cũ; quy trình phân loại dữ liệu theo timezone nguồn được bổ sung trong DATABASE.md. Không đổi schema, dependency hoặc hợp đồng API.
+
+## SP2-BE-01 — 18/12/2026
+
+Base: `dcd888e` (đầu `feat/sp2-be02-rest-apis`, gồm REST API và sửa shutdown/UTC của Nam). Nhánh `feat/sp2-be01-socket-gateway` xếp chồng trên SP2-BE-02, nên cần merge SP2-BE-02 trước.
+
+Đã triển khai luồng cảnh báo ngã: MQTT `fallguard/v1/devices/{device_id}/alert` → kiểm tra payload → một câu SQL upsert thiết bị và chèn `fall_events` chống trùng theo `(device_id, event_id)` → sau commit publish `event_ack` `STORED` (QoS 1, không retain) → Socket.io `EMERGENCY_FALL_DETECTED` tới phòng `device:{device_id}`. Gửi lặp vẫn được ACK lại nhưng không phát socket lần hai. Lỗi CSDL thì không ACK, để thiết bị tự gửi lại. Bỏ qua gói retained và payload sai, có log cảnh báo. Giới hạn 100 alert đang xử lý. Payload socket có cùng dạng với `GET /api/events`. Hợp đồng chi tiết: [REALTIME_ALERTS.md](REALTIME_ALERTS.md).
+
+Schema: thêm [migration 001](../database/migrations/001_fall_events_ingest.sql) (6 cột `event_id`, `source`, `boot_id`, `uptime_ms`, `occurred_at`, `received_at` và unique index). Migration idempotent. `database/schema.sql` được cập nhật tương ứng, **cần Nam review**. Dependency mới chỉ có devDependency `socket.io-client` 4.8.4 cho test. Lockfile nâng `ws` 8.22.0 → 8.23.3 theo yêu cầu của `engine.io-client`.
+
+Môi trường: Windows 11, Node.js **22.23.4**. PostgreSQL thật dùng container tạm `postgres:17-alpine` trên `127.0.0.1:55433`, cấu hình server `timezone=Asia/Ho_Chi_Minh`. Mật khẩu ngẫu nhiên, không ghi vào repo. Container được xóa sau khi chạy.
+
+Đã chạy thực tế:
+
+- `npm test`: **47/47 pass**.
+  - 9 test `alertIngest.test.js`:
+    - alert mới;
+    - trùng lặp;
+    - CSDL lỗi thì không ACK;
+    - publish ACK lỗi;
+    - topic lạ, retained, payload sai;
+    - các ca chấp nhận và từ chối của `parseAlert`;
+    - `stop()` chờ xử lý dở;
+    - back-pressure ở 100.
+  - 5 test `socketService.test.js` với `socket.io-client` thật:
+    - cách ly phòng;
+    - leave và ID sai;
+    - giới hạn 50 phòng;
+    - CORS preflight;
+    - `close()` ngắt client và dừng lắng nghe.
+- `npm run test:alert-postgres`: **5/5 pass** trên cả hai trường hợp:
+  - database tạo từ schema cũ của `origin/main` rồi chạy migration hai lần (7 → 13 cột);
+  - database tạo từ `schema.sql` mới.
+
+  Bài này dùng `startServer` thật với peer MQTT qua TCP. Kiểm tra gồm:
+  - có dòng trong CSDL;
+  - ACK đúng topic, QoS 1, không retain;
+  - có sự kiện socket, và payload socket giống REST;
+  - gửi trùng thì chỉ có 1 dòng và 1 sự kiện;
+  - gói retained và payload sai bị bỏ qua.
+
+  Độ trễ 30 alert liên tiếp (nhận → ACK và socket):
+  - schema cũ: trung bình 4,0 ms, p95 5,1 ms, tối đa 6,1 ms;
+  - schema mới: trung bình 4,1 ms, p95 5,6 ms, tối đa 6,5 ms.
+- Mutation:
+  - tạm cho phát socket cả khi trùng: test tích hợp trùng lặp thất bại;
+  - tạm ACK trước khi lưu: `alertIngest.test.js` thất bại 3/9.
+
+  Cả hai đã được khôi phục.
+- `npm run test:api-postgres` trên schema mới: **6/6 pass**.
+- `node --test test/heartbeat.integration.js`: **1/1 pass**, chuyển OFFLINE sau 19,843 giây.
+- Smoke với Mosquitto 2 thật dùng `mosquitto.conf` và `acl.conf` của dự án (broker tạm, tài khoản tạm `fallguard_backend`, `esp32_001`, `esp32_002`): **pass**.
+  - `esp32_001` gửi alert: nhận sự kiện socket và ACK `STORED` sau 46,6 ms (gồm kết nối CSDL lần đầu).
+  - Gửi lại cùng `event_id`: vẫn 1 sự kiện socket, 2 ACK.
+  - `esp32_002` giả mạo topic của `esp32_001`: ACL chặn, không ghi CSDL, `esp32_002` không nhận ACK nào.
+
+Chưa chạy: `npm run test:mosquitto` (bài dừng/khởi động lại broker), ESP8266 thật qua Wi-Fi, TLS.
+
+Giới hạn còn lại:
+
+- Socket.io chưa có xác thực: client nào kết nối được đều join được mọi phòng thiết bị. Giữ backend ở loopback hoặc mạng tin cậy.
+- Chưa xử lý `sync` (gửi bù offline), `telemetry`, `commands`. Firmware và dashboard chưa dùng hợp đồng mới.
+- Volume PostgreSQL đã có dữ liệu cần chạy migration 001 thủ công ([DATABASE.md](DATABASE.md#migration-001--ingest-cảnh-báo-ngã)).
+
+Không tự đánh dấu nghiệm thu reviewer hoặc hoàn thành Spiral 2.

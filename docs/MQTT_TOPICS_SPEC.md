@@ -1,6 +1,6 @@
 # Hợp đồng MQTT mục tiêu
 
-Backend subscribe `fallguard/v1/devices/+/+`, log topic/JSON và bỏ qua JSON lỗi. SP2-INF-02 ghi heartbeat ONLINE vào PostgreSQL khi bật `HEARTBEAT_ENABLED=true`. Các luồng lưu telemetry và sự kiện, chống trùng, ACK nghiệp vụ và firmware tương ứng vẫn là kế hoạch.
+Backend subscribe `fallguard/v1/devices/+/+`, log topic/JSON và bỏ qua JSON lỗi. SP2-INF-02 ghi heartbeat ONLINE vào PostgreSQL khi bật `HEARTBEAT_ENABLED=true`. SP2-BE-01 xử lý `alert`: kiểm tra payload, lưu PostgreSQL chống trùng theo `(device_id, event_id)`, publish `event_ack` sau commit và phát Socket.io; chi tiết trong [REALTIME_ALERTS.md](REALTIME_ALERTS.md). Lưu telemetry, `sync` gửi bù, `commands`/`command_ack` và firmware tương ứng vẫn là kế hoạch.
 
 Prefix: fallguard/v1/devices/{device_id}. Username mỗi thiết bị bằng device_id; backend dùng fallguard_backend. ID chỉ dùng chữ, số, dấu gạch dưới/gạch ngang; không chứa /, +, #. Server phải đối chiếu ID trong payload với ID trong topic.
 

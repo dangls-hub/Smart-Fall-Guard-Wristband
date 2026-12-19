@@ -10,7 +10,12 @@ const MAX_SERIAL = 2147483647;
 // fall_events.created_at is TIMESTAMP without time zone holding UTC, like devices.last_seen.
 // The local day [00:00, next 00:00) in DAY_TIME_ZONE is converted to UTC bounds so the
 // column is compared directly and can use an index on created_at if one is added later.
-const EVENT_COLUMNS = `id, device_id, svm_peak, pitch_angle, is_resolved, is_synced,
+// Shared with the Socket.io payload (services/alertIngest.js) so both channels have one shape.
+// Ingest columns come from database/migrations/001_fall_events_ingest.sql.
+const EVENT_COLUMNS = `id, device_id, event_id, source, boot_id, uptime_ms::float8 AS uptime_ms,
+           svm_peak, pitch_angle, is_resolved, is_synced,
+           occurred_at AT TIME ZONE 'UTC' AS occurred_at,
+           received_at AT TIME ZONE 'UTC' AS received_at,
            created_at AT TIME ZONE 'UTC' AS created_at`;
 
 const EVENTS_OF_DAY = `
@@ -83,4 +88,4 @@ function createEventController({ db, logger = console, now = () => new Date() } 
     return { listEvents, resolveEvent };
 }
 
-module.exports = { createEventController, DAY_TIME_ZONE, isCalendarDate, parseEventId, localDate };
+module.exports = { createEventController, EVENT_COLUMNS, DAY_TIME_ZONE, isCalendarDate, parseEventId, localDate };

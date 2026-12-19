@@ -1,11 +1,14 @@
 // [SP1-BE-01, SP2-BE-01 & SP2-BE-02] Phụ trách: Nguyễn Hữu Chính
-// Express + MQTT transport, PostgreSQL-backed REST API and optional device heartbeat.
+// Express + MQTT transport, PostgreSQL-backed REST API, fall-alert ingest + Socket.io gateway
+// and optional device heartbeat.
 const path = require('node:path');
 require('dotenv').config({ path: path.resolve(__dirname, '../.env') });
 const express = require('express');
 const cors = require('cors');
 const { createMqttService } = require('./services/mqttService');
 const { createApiRouter, apiErrorHandler } = require('./routes/api');
+const { createAlertIngest } = require('./services/alertIngest');
+const { createSocketGateway } = require('./services/socketService');
 const { createDatabase } = require('../database/db_helper');
 const { createHeartbeat } = require('../services/heartbeat_daemon');
 
@@ -27,15 +30,29 @@ function startServer({ env = process.env, logger = console, shutdownTimeoutMs = 
         queryTimeoutMillis: 3000,
     }) : undefined;
     const heartbeat = heartbeatEnabled ? createHeartbeat({ db, logger }) : undefined;
+    const corsOrigin = env.CORS_ORIGIN || 'http://localhost:5173';
 
-    app.use(cors({ origin: env.CORS_ORIGIN || 'http://localhost:5173' }));
+    // Alerts are acknowledged only after they are stored, so ingest needs the database.
+    // Socket.io attaches to the HTTP server below; emitFall is bound late.
+    let socketGateway;
+    const ingest = db ? createAlertIngest({
+        db, logger,
+        publish: (topic, data) => mqttService.publish(topic, data),
+        emitFall: event => socketGateway?.emitFall(event),
+    }) : undefined;
+    if (!ingest) logger.warn('[Alert] Database not configured; fall alerts will not be stored or acknowledged');
+
+    app.use(cors({ origin: corsOrigin }));
     app.use(express.json());
     app.use('/api', createApiRouter({ db, logger }));
     app.use('/api', apiErrorHandler(logger));
-    const mqttService = createMqttService({ env, logger, onMessage: heartbeat?.onMessage });
+    const mqttService = createMqttService({ env, logger, onMessage(topic, data, packet) {
+        heartbeat?.onMessage(topic, data, packet);
+        ingest?.onMessage(topic, data, packet);
+    } });
 
     async function stopHeartbeat() {
-        await heartbeat?.stop();
+        await Promise.all([heartbeat?.stop(), ingest?.stop()]);
     }
 
     let server;
@@ -50,6 +67,7 @@ function startServer({ env = process.env, logger = console, shutdownTimeoutMs = 
         void stopHeartbeat().finally(() => db?.close()).catch(() => {});
         throw error;
     }
+    socketGateway = createSocketGateway({ httpServer: server, corsOrigin, logger });
     const sockets = new Set();
     server.on('connection', socket => {
         sockets.add(socket);
@@ -71,6 +89,7 @@ function startServer({ env = process.env, logger = console, shutdownTimeoutMs = 
                             if (error && error.code !== 'ERR_SERVER_NOT_RUNNING') reject(error);
                             else resolve();
                         })),
+                        socketGateway.close(),
                         mqttService.stop(),
                         stopHeartbeat(),
                     ]).then(() => db?.close()),
@@ -103,7 +122,7 @@ function startServer({ env = process.env, logger = console, shutdownTimeoutMs = 
         process.exitCode = 1;
         onSignal();
     });
-    return { app, server, mqttService, shutdown };
+    return { app, server, mqttService, socketGateway, shutdown };
 }
 
 if (require.main === module) {
