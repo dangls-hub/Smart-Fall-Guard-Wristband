@@ -166,3 +166,14 @@ test('synchronous initialization failure is sanitized', () => {
         return true;
     });
 });
+
+test('isConnected follows the client and is false before start and after stop', async () => {
+    const s = setup();
+    assert.equal(s.service.isConnected(), false);
+    s.service.start();
+    assert.equal(s.service.isConnected(), false);
+    s.client.connected = true;
+    assert.equal(s.service.isConnected(), true);
+    await s.service.stop();
+    assert.equal(s.service.isConnected(), false);
+});

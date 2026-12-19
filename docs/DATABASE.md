@@ -65,3 +65,13 @@ Get-Content database/migrations/001_fall_events_ingest.sql | docker compose exec
 Đổi `-U`/`-d` nếu `.env` dùng tên khác. Bản ghi cũ có `event_id` NULL, không vi phạm chỉ mục duy nhất. Sau migration, `GET /api/events` trả thêm các cột trên; backend chưa migrate sẽ trả 500 khi đọc sự kiện. Đã kiểm thử trên schema nền cũ và schema mới, xem [VALIDATION.md](VALIDATION.md#sp2-be-01--18122026).
 
 Kết quả hiện có chưa chứng minh persistence qua restart PostgreSQL hoặc luồng `sync` gửi bù offline (Spiral 3).
+
+## Migration 003 — lệnh downlink
+
+SP3-BE-02 thêm vào `command_logs` (bảng đã có trong schema nền) các cột `command_id`, `status`, `expires_at`, `sent_at`, `acked_at` (UTC) và `reason`, chỉ mục duy nhất `command_logs_command_id_uq (command_id)` và chỉ mục `command_logs_device_created_idx (device_id, created_at DESC)` cho lịch sử lệnh. Trạng thái: `PENDING` → `SENT` → `ACKED`/`REJECTED`, hoặc `FAILED`/`TIMEOUT`; xem [API_DOCUMENTATION.md](API_DOCUMENTATION.md#get-apidevicesidcommands). Database mới đã có trong `schema.sql`. Volume đã có dữ liệu chạy một lần từ gốc repo (chạy lại không lỗi, không xóa dữ liệu):
+
+```powershell
+Get-Content database/migrations/003_command_logs.sql | docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U fallguard -d fallguard_db
+```
+
+Bản ghi cũ có `command_id`/`status` NULL, không vi phạm chỉ mục duy nhất và không hiện trong `GET /api/devices/:id/commands`. Backend chưa migrate sẽ trả 500 `INTERNAL_ERROR` khi gửi hoặc đọc lệnh. Schema chưa có ràng buộc `CHECK` cho `status`; giá trị do backend kiểm soát.

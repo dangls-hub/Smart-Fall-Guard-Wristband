@@ -1,6 +1,7 @@
 // [SP1-BE-02, SP2-BE-02 & SP3-BE-02] Phụ trách: Nguyễn Hữu Chính
 // Controller quản lý trạng thái vòng tay, dữ liệu telemetry và gửi lệnh Downlink qua MQTT
 const { sendError, withDatabase } = require('./httpErrors');
+const { parseCommand, MqttUnavailableError, HISTORY_LIMIT } = require('../services/commandService');
 
 // Same device ID rule as the MQTT topic contract and services/heartbeat_daemon.js.
 const DEVICE_ID = /^[a-zA-Z0-9_-]{1,64}$/;
@@ -36,7 +37,17 @@ const LATEST_TELEMETRY = `
     ORDER BY created_at ASC NULLS FIRST, id ASC
 `;
 
-function createDeviceController({ db, logger = console } = {}) {
+function invalidDeviceId(res) {
+    return sendError(res, 400, 'INVALID_DEVICE_ID',
+        'device_id chỉ gồm chữ, số, "_" hoặc "-", tối đa 64 ký tự.');
+}
+
+function mqttUnavailable(res) {
+    return sendError(res, 503, 'MQTT_UNAVAILABLE',
+        'Không gửi được lệnh tới MQTT broker, vui lòng thử lại sau.');
+}
+
+function createDeviceController({ db, commands, logger = console } = {}) {
     const listDevices = withDatabase(db, logger, 'GET /api/devices', async (req, res) => {
         const { rows } = await db.query(LIST_DEVICES, [STALE_SECONDS]);
         res.json({ data: rows });
@@ -44,10 +55,7 @@ function createDeviceController({ db, logger = console } = {}) {
 
     const getTelemetry = withDatabase(db, logger, 'GET /api/devices/:id/telemetry', async (req, res) => {
         const deviceId = req.params.id;
-        if (!DEVICE_ID.test(deviceId)) {
-            return sendError(res, 400, 'INVALID_DEVICE_ID',
-                'device_id chỉ gồm chữ, số, "_" hoặc "-", tối đa 64 ký tự.');
-        }
+        if (!DEVICE_ID.test(deviceId)) return invalidDeviceId(res);
         const device = await db.query(DEVICE_EXISTS, [deviceId]);
         if (device.rows.length === 0) {
             return sendError(res, 404, 'DEVICE_NOT_FOUND', 'Không tìm thấy thiết bị.');
@@ -56,7 +64,37 @@ function createDeviceController({ db, logger = console } = {}) {
         return res.json({ data: rows, meta: { device_id: deviceId, limit: TELEMETRY_POINTS } });
     });
 
-    return { listDevices, getTelemetry };
+    // [SP3-BE-02] Row first, then publish: every command that may reach the device is logged.
+    const sendCommand = withDatabase(db, logger, 'POST /api/devices/:id/command', async (req, res) => {
+        const deviceId = req.params.id;
+        if (!DEVICE_ID.test(deviceId)) return invalidDeviceId(res);
+        const { command, code, message } = parseCommand(req.body);
+        if (!command) return sendError(res, 400, code, message);
+        if (!commands) return mqttUnavailable(res);
+        let stored;
+        try {
+            stored = await commands.send(deviceId, command);
+        } catch (error) {
+            if (error instanceof MqttUnavailableError) return mqttUnavailable(res);
+            throw error;
+        }
+        if (!stored) return sendError(res, 404, 'DEVICE_NOT_FOUND', 'Không tìm thấy thiết bị.');
+        return res.status(202).json({ data: stored });
+    });
+
+    const listCommands = withDatabase(db, logger, 'GET /api/devices/:id/commands', async (req, res) => {
+        const deviceId = req.params.id;
+        if (!DEVICE_ID.test(deviceId)) return invalidDeviceId(res);
+        if (!commands) return mqttUnavailable(res);
+        const device = await db.query(DEVICE_EXISTS, [deviceId]);
+        if (device.rows.length === 0) {
+            return sendError(res, 404, 'DEVICE_NOT_FOUND', 'Không tìm thấy thiết bị.');
+        }
+        const rows = await commands.history(deviceId);
+        return res.json({ data: rows, meta: { device_id: deviceId, limit: HISTORY_LIMIT } });
+    });
+
+    return { listDevices, getTelemetry, sendCommand, listCommands };
 }
 
 module.exports = { createDeviceController, DEVICE_ID, STALE_SECONDS, TELEMETRY_POINTS };

@@ -1,6 +1,6 @@
-// [SP1-BE-01, SP2-BE-01 & SP2-BE-02] Phụ trách: Nguyễn Hữu Chính
-// Express + MQTT transport, PostgreSQL-backed REST API, fall-alert ingest + Socket.io gateway
-// and optional device heartbeat.
+// [SP1-BE-01, SP2-BE-01, SP2-BE-02 & SP3-BE-02] Phụ trách: Nguyễn Hữu Chính
+// Express + MQTT transport, PostgreSQL-backed REST API, fall-alert ingest + Socket.io gateway,
+// downlink commands with command_ack and optional device heartbeat.
 const path = require('node:path');
 require('dotenv').config({ path: path.resolve(__dirname, '../.env') });
 const express = require('express');
@@ -8,6 +8,7 @@ const cors = require('cors');
 const { createMqttService } = require('./services/mqttService');
 const { createApiRouter, apiErrorHandler } = require('./routes/api');
 const { createAlertIngest } = require('./services/alertIngest');
+const { createCommandService } = require('./services/commandService');
 const { createSocketGateway } = require('./services/socketService');
 const { createDatabase } = require('../database/db_helper');
 const { createHeartbeat } = require('../services/heartbeat_daemon');
@@ -41,18 +42,25 @@ function startServer({ env = process.env, logger = console, shutdownTimeoutMs = 
         emitFall: event => socketGateway?.emitFall(event),
     }) : undefined;
     if (!ingest) logger.warn('[Alert] Database not configured; fall alerts will not be stored or acknowledged');
+    // Commands are logged before publishing, so they also need the database.
+    const commands = db ? createCommandService({
+        db, logger,
+        publish: (topic, data, options) => mqttService.publish(topic, data, options),
+        isConnected: () => mqttService.isConnected(),
+    }) : undefined;
 
     app.use(cors({ origin: corsOrigin }));
     app.use(express.json());
-    app.use('/api', createApiRouter({ db, logger }));
+    app.use('/api', createApiRouter({ db, commands, logger }));
     app.use('/api', apiErrorHandler(logger));
     const mqttService = createMqttService({ env, logger, onMessage(topic, data, packet) {
         heartbeat?.onMessage(topic, data, packet);
         ingest?.onMessage(topic, data, packet);
+        commands?.onMessage(topic, data, packet);
     } });
 
     async function stopHeartbeat() {
-        await Promise.all([heartbeat?.stop(), ingest?.stop()]);
+        await Promise.all([heartbeat?.stop(), ingest?.stop(), commands?.stop()]);
     }
 
     let server;

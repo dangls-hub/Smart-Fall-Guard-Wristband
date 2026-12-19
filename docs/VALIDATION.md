@@ -343,3 +343,73 @@ Giới hạn còn lại:
 - Volume PostgreSQL đã có dữ liệu cần chạy migration 001 thủ công ([DATABASE.md](DATABASE.md#migration-001--ingest-cảnh-báo-ngã)).
 
 Không tự đánh dấu nghiệm thu reviewer hoặc hoàn thành Spiral 2.
+
+## SP3-BE-02 — 19/12/2026
+
+Base: `8e09b1c` (`main`, gồm SP2-BE-02 và SP2-BE-01). Nhánh `sp3-be02`. Working tree ban đầu sạch.
+
+Đã triển khai lệnh downlink:
+
+- `POST /api/devices/:id/command` với whitelist `CANCEL_ALARM`, `FIND_DEVICE`, `CONFIG_THRESHOLD` và kiểm tra `params` theo từng action (khóa lạ, kiểu, khoảng ngưỡng theo FSM nền và dải ±8 g).
+- Thứ tự: một câu SQL ghi `command_logs` (`PENDING`, chỉ khi thiết bị tồn tại) → publish `fallguard/v1/devices/{id}/commands` QoS 1, không retain → `SENT` sau PUBACK → 202 kèm `command_id`. Broker chưa kết nối, publish lỗi hoặc quá 3 giây không có PUBACK → `FAILED`, 503 `MQTT_UNAVAILABLE`.
+- `command_ack` (`APPLIED`/`REJECTED`) qua bộ ghép `onMessage` sẵn có trong `server.js`: bỏ qua retained, payload sai, `device_id` khác topic; ack đầu tiên thắng, ack trùng/không tồn tại không đổi dữ liệu; tối đa 100 ack đang ghi; shutdown chờ ghi xong trước khi đóng pool.
+- `GET /api/devices/:id/commands`: 20 lệnh gần nhất, chuyển `TIMEOUT` lười cho lệnh quá `expires_at` (60 giây).
+- `mqttService` thêm `isConnected()` để từ chối lệnh khi offline thay vì để MQTT.js xếp hàng.
+
+Schema: [migration 003](../database/migrations/003_command_logs.sql) thêm 6 cột vào `command_logs` có sẵn cùng 2 chỉ mục; idempotent. `database/schema.sql` cập nhật tương ứng, **cần Nam review**. `broker/acl.conf` không đổi (đã cho backend ghi `commands`, đọc `command_ack`). Không thêm dependency; `package.json` chỉ thêm script `test:command-postgres`. Hợp đồng: [API_DOCUMENTATION.md](API_DOCUMENTATION.md#post-apidevicesidcommand), [MQTT_TOPICS_SPEC.md](MQTT_TOPICS_SPEC.md#lệnh-downlink--sp3-be-02).
+
+Môi trường: Linux (container cloud), Node.js **22.23.5**. PostgreSQL thật dùng container tạm `postgres:17-alpine` (PostgreSQL 17.12) trên `127.0.0.1:55434`, cấu hình server `timezone=Asia/Ho_Chi_Minh`. Mosquitto thật dùng container tạm `eclipse-mosquitto:2` (2.1.4) trên `127.0.0.1:51883` với `mosquitto.conf` và `acl.conf` của dự án. Mật khẩu PostgreSQL và tài khoản MQTT tạm (`fallguard_backend`, `esp32_001`, `esp32_002`) sinh ngẫu nhiên, không ghi vào repo.
+
+Đã chạy thực tế:
+
+- `npm ci` rồi `npm test`: **68/68 pass** (trước task: 47). Mới:
+  - 14 test `commandService.test.js`:
+    - insert trước publish, rồi `SENT` (không hạ `ACKED` về `SENT` khi ack đến trước PUBACK);
+    - thiết bị không tồn tại, CSDL lỗi khi insert: không publish;
+    - publish lỗi, broker mất kết nối, timeout PUBACK: `FAILED`;
+    - đã publish nhưng không ghi được `SENT`;
+    - ack `APPLIED`/`REJECTED`, ack trùng/không tồn tại, retained, sai thiết bị, payload sai, CSDL lỗi;
+    - `stop()` chờ ghi dở, sau đó bỏ qua ack và từ chối lệnh mới;
+    - back-pressure ở 100;
+    - ma trận `parseCommand` (chấp nhận/từ chối) và `parseAck`.
+  - 6 test `commandApi.test.js` qua HTTP thật: 202 và thứ tự insert → publish → sent, ma trận 400 không chạm CSDL/MQTT, 404, 503 `MQTT_UNAVAILABLE`, 503/500 CSDL, `GET` lịch sử với timeout lười.
+  - 1 test `mqttService.test.js` cho `isConnected()`.
+- `npm run test:command-postgres`: **6/6 pass** trên cả hai database:
+  - `fallguard_command_old`: tạo từ `schema.sql` của `main` rồi chạy migration 001 và 003 hai lần (`command_logs` 5 → 11 cột);
+  - `fallguard_command_new`: tạo từ `schema.sql` mới.
+
+  Bài này dùng `startServer` thật với peer MQTT qua TCP. Kiểm tra gồm:
+  - 202 `SENT`, dòng CSDL `SENT`, `created_at`/`sent_at` là UTC, `expires_at` = +60 s;
+  - gói `commands` QoS 1, không retain, payload đúng hợp đồng;
+  - ack sai thiết bị/retained/`device_id` khác topic bị bỏ qua; `APPLIED` → `ACKED`; ack sau đó và ack lạ không đổi dữ liệu;
+  - 400 và 404 không tạo dòng, không publish;
+  - lệnh quá hạn hiện `TIMEOUT`, ack muộn `REJECTED`/`EXPIRED` vẫn được ghi;
+  - broker tắt: 503 `MQTT_UNAVAILABLE`, dòng `FAILED`/`PUBLISH_FAILED`, không publish;
+  - dữ liệu thử được xóa (kiểm tra còn 0 dòng).
+- Chạy lại suite cũ trên cùng PostgreSQL 17:
+  - `npm run test:alert-postgres`: **5/5 pass** (30 alert: trung bình 3,8 ms, p95 5,8 ms, tối đa 41,9 ms);
+  - `npm run test:api-postgres`: **6/6 pass**;
+  - `npm run test:postgres`: **3/3 pass**;
+  - `node --test test/heartbeat.integration.js`: **1/1 pass**.
+- Mutation:
+  - tạm publish trước khi insert: `npm test` thất bại **10/68**;
+  - tạm bỏ điều kiện `device_id` khi ghi ack: `test:command-postgres` thất bại ở ca ack sai thiết bị.
+
+  Cả hai đã được khôi phục; `npm test` lại 68/68.
+- Smoke với Mosquitto 2 thật và ACL dự án (script tạm, không commit): **pass**.
+  - `POST` `FIND_DEVICE` cho `esp32_001` → 202 `SENT`; `esp32_001` nhận `commands` QoS 1, không retain sau 58,4 ms (gồm kết nối CSDL lần đầu).
+  - `esp32_002` subscribe topic `commands` của `esp32_001`: broker trả SUBACK nhưng ACL không giao bản tin nào (0 bản tin).
+  - `esp32_002` publish `command_ack` giả mạo lên topic của `esp32_001`: ACL chặn, dòng vẫn `SENT`.
+  - `esp32_001` gửi `APPLIED` → dòng `ACKED`; `GET /api/devices/esp32_001/commands` trả `ACKED`.
+
+Chưa chạy: `npm run test:mosquitto` (bài dừng/khởi động lại broker), TLS (`mqtts`), ESP8266 thật (firmware chưa xử lý `commands`), dashboard gọi API.
+
+Giới hạn còn lại:
+
+- Firmware chưa triển khai `commands`/`command_ack`; hợp đồng mới cần Tiến xác nhận (đặc biệt khoảng `CONFIG_THRESHOLD`, cách xử lý `expires_at` khi chưa đồng bộ giờ, chống trùng theo `command_id`).
+- `TIMEOUT` chỉ được ghi khi đọc lịch sử; không có job nền, không có Socket.io báo trạng thái lệnh.
+- Timeout PUBACK 3 giây đánh dấu `FAILED` nhưng gói QoS 1 có thể vẫn tới thiết bị sau đó; ack thật khi đó ghi đè `FAILED`.
+- Chưa có xác thực/phân quyền và giới hạn tần suất: client nào gọi được backend cũng gửi lệnh được tới mọi thiết bị. Giữ backend ở loopback.
+- Volume PostgreSQL đã có dữ liệu cần chạy migration 003 thủ công ([DATABASE.md](DATABASE.md#migration-003--lệnh-downlink)).
+
+Không tự đánh dấu nghiệm thu reviewer hoặc hoàn thành Spiral 3.
