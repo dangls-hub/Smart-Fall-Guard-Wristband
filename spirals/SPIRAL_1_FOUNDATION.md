@@ -132,3 +132,7 @@
 * **Biên bản họp Spiral Review:** Thứ 7 ngày 07/11/2026 (Họp online 45 phút).
 * **Nội dung:** Từng thành viên demo module của mình; đánh giá tồn đọng kỹ thuật.
 * **Đầu ra văn bản:** **Báo cáo Đề cương Kỹ thuật & Đặc tả Kiến trúc IoT (Nộp GVHD)** do Nam và Tiến phụ trách tổng hợp.
+
+## Cập nhật frontend — 19/12/2026
+
+SP1-FE-01/02: đã bổ sung wireframe PNG, hoàn thiện bố cục và trạng thái chờ dữ liệu; bỏ các chỉ số kết nối/cảnh báo tĩnh gây hiểu nhầm. Build production thành công. Chưa nghiệm thu responsive trên trình duyệt. Xem frontend/README.md về phạm vi và cách chạy.
