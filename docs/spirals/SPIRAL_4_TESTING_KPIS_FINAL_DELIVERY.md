@@ -159,3 +159,7 @@ Kiểm tra khả năng phân biệt và chống báo giả của thuật toán:
    * Thư mục `backend/`: Mã nguồn Node.js Express & WebSocket.
    * Thư mục `frontend/`: Mã nguồn React + Vite Dashboard & Virtual Simulator.
    * Thư mục `docs/`: Toàn bộ tài liệu API, sơ đồ mạch, kết quả 50 ca test và biên bản 4 Spiral.
+
+
+## Frontend ngày 19/12/2026
+SP4-FE-01 có công cụ ghi nhận 50 ca và workbook công thức, chưa có kết quả thử thực tế. SP4-FE-02 có slide tiến độ 20 trang và kịch bản demo; báo cáo đang ở bản thảo, video thật chưa có. Chưa đánh dấu hoàn thành nghiệm thu.

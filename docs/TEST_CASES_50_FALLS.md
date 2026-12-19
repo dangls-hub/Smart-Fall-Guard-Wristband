@@ -19,3 +19,7 @@ Tính confusion matrix của thuật toán trước bước người dùng hủy
 - Bổ sung báo giả/giờ đeo trong sinh hoạt thực; 50 ca nhỏ chưa đại diện mọi người/vị trí.
 
 TP/FN/FP/TN và các tỷ lệ: **chưa có dữ liệu**. Không điền số mẫu giả làm kết quả nghiệm thu.
+
+## Công cụ thu thập đã bổ sung
+
+Trang kiểm thử frontend và docs/delivery/TEST_CASES_50_FALLS.xlsx có 50 ca kế hoạch (25 ngã, 25 hoạt động thường ngày), chưa điền kết quả. Cột nguồn và tập dữ liệu loại simulator/calibration khỏi KPI. Chỉ tính ca có kết quả thuật toán trước hủy và raw log. Workbook hiển thị Not measured khi chưa có mẫu số. Phải bổ sung điều kiện thử, phiên bản firmware, vị trí đeo và bằng chứng cho từng ca.

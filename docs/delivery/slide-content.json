@@ -1,0 +1,82 @@
+[
+  [
+    "Smart Fall Guard Wristband",
+    "Nhóm 4 GEHIHI · Bản trình bày tiến độ\nFrontend Đỗ Hải Đăng · 19 tháng 12 năm 2026\nChưa có nghiệm thu đầu cuối"
+  ],
+  [
+    "Mục tiêu dự án",
+    "Giám sát chuyển động và phát hiện té ngã bằng MPU6050.\nCảnh báo tại thiết bị và trên dashboard theo thiết kế mục tiêu."
+  ],
+  [
+    "Phạm vi bằng chứng",
+    "MQTT transport và PostgreSQL helper có báo cáo kiểm chứng.\nFirmware chính và luồng cảnh báo đầu cuối chưa hoàn thiện."
+  ],
+  [
+    "Kiến trúc hệ thống",
+    "MPU6050 → ESP8266 → Mosquitto → Express → PostgreSQL\nSocket.io → React dashboard; Telegram và email thuộc kế hoạch backend."
+  ],
+  [
+    "Phần cứng hiện tại",
+    "Wemos D1 mini ESP8266 và MPU6050.\nSơ đồ Rev B và sketch thử đã có; kiểm tra trên bo cần bổ sung log."
+  ],
+  [
+    "Luồng phát hiện ngã mục tiêu",
+    "Rơi tự do → va chạm → đổi hướng → bất động.\nCảnh báo tại chỗ cho phép hủy 15 giây trước khi xác nhận."
+  ],
+  [
+    "MQTT và lưu bền vững",
+    "Tài khoản riêng theo thiết bị và ACL theo topic.\nSự kiện cần event_id duy nhất, ACK sau commit; chưa triển khai luồng ngã."
+  ],
+  [
+    "Hạ tầng đã triển khai",
+    "TLS có script provision và kiểm tra trên loopback.\nHeartbeat ghi ONLINE và chuyển OFFLINE trong PostgreSQL."
+  ],
+  [
+    "Heartbeat chưa đạt KPI",
+    "Báo cáo repo ghi nhận OFFLINE sau 19,706 giây.\nMục tiêu ≤15 giây chưa đạt; chu kỳ quét 5 giây cộng ngưỡng 15 giây."
+  ],
+  [
+    "Dashboard Spiral 1",
+    "Sidebar, thông tin thiết bị, vùng biểu đồ và nhật ký.\nKhông hiển thị ONLINE khi chưa có bằng chứng trạng thái thiết bị."
+  ],
+  [
+    "Biểu đồ Spiral 2",
+    "Socket.io client đăng ký theo device_id và reconnect.\nCửa sổ 20 mẫu: ax đỏ, ay xanh lá, az xanh dương, SVM vàng."
+  ],
+  [
+    "Cảnh báo khẩn cấp",
+    "Dialog toàn màn hình và âm báo Web Audio.\nNút bật âm khi trình duyệt chặn autoplay; giữ cảnh báo nếu resolve lỗi."
+  ],
+  [
+    "Simulator Spiral 3",
+    "Đi bộ, ngã về sau, ngã về trước và vỗ tay.\nMất mạng giả lập đệm tối đa 10 lượt trong RAM."
+  ],
+  [
+    "Ý nghĩa dữ liệu mô phỏng",
+    "Chuỗi tổng hợp dùng kiểm tra giao diện và hợp đồng tích hợp.\nKhông chứng minh thuật toán phát hiện ngã hoặc độ chính xác phần cứng."
+  ],
+  [
+    "Điều khiển từ xa",
+    "FIND_DEVICE và CONFIG_THRESHOLD gửi qua API backend.\nCó command_id chỉ chứng minh máy chủ nhận lệnh; còn chờ ACK thiết bị."
+  ],
+  [
+    "Kế hoạch 50 ca",
+    "25 ca ngã và 25 hoạt động thường ngày.\nGhi raw log, kết quả trước hủy, nguồn và tập hiệu chỉnh hoặc đánh giá."
+  ],
+  [
+    "Ma trận nhầm lẫn",
+    "TP và FN cho ca ngã; FP và TN cho hoạt động thường ngày.\nMẫu chưa đo và dữ liệu simulator không được tính vào kết quả phần cứng."
+  ],
+  [
+    "Kết quả hiện có",
+    "Test logic frontend đạt 4 trên 4; build production thành công.\nRecall, specificity, báo giả, pin và độ trễ đầu cuối chưa có số đo."
+  ],
+  [
+    "Kịch bản demo đề xuất",
+    "Giới thiệu dashboard → chạy simulator → thử lỗi API.\nKhi backend sẵn sàng: quay realtime, cảnh báo, hỗ trợ và downlink thật."
+  ],
+  [
+    "Các bước cần hoàn tất",
+    "Chốt hợp đồng backend, đo responsive và hiệu năng trình duyệt.\nThu dữ liệu 50 ca, đo KPI, quay video thật và cập nhật báo cáo nghiệm thu."
+  ]
+]

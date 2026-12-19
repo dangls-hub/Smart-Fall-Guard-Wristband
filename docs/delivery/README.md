@@ -1,0 +1,8 @@
+﻿# Hồ sơ frontend Spiral 4
+
+- TEST_CASES_50_FALLS.xlsx: mẫu 50 ca chưa đo, có công thức confusion matrix, recall, specificity, báo giả và accuracy. Dùng yes/no, evaluation/calibration, hardware/simulator. Chỉ tính ca có raw log. Không sửa công thức cột Class.
+- IOT_BTL_Slide_Nhom4_GEHIHI_DRAFT.pptx: 20 slide trình bày tiến độ, đã render và kiểm tra cấu trúc; chưa có video hoặc animation nhúng, chưa phải deck nghiệm thu.
+- CHUONG_5_6_DRAFT.md: nội dung bản thảo báo cáo, phân biệt triển khai và kết quả chưa đo.
+- DEMO_SCRIPT.md: kịch bản quay demo 3–5 phút. Chưa có video thực tế do chưa có hệ thống chạy đầu cuối.
+
+Chưa thể ghi kết quả 50 ca, thời lượng pin hay độ trễ từ mã nguồn. Cần nhóm thử phần cứng, lưu log và cập nhật báo cáo trước nghiệm thu.
