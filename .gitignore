@@ -6,6 +6,7 @@ node_modules/
 .env
 .env.local
 /firmware/tests/wifi_test/wifi_secrets.h
+/firmware/SmartFallGuard/device_config.h
 
 # Build outputs
 dist/

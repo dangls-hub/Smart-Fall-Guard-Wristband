@@ -1,8 +1,16 @@
-﻿import { Cpu } from 'lucide-react';
-export default function DeviceCard({ deviceId }) {
-  return <article className="panel device-card" id="device"><div className="panel-heading"><div><p className="section-kicker">THIẾT BỊ</p><h2>{deviceId}</h2></div></div>
-    <div className="device-hero"><div className="device-orb"><Cpu size={32} /></div><div><strong>Vòng tay thông minh</strong><p>Trạng thái thiết bị chưa xác định</p></div></div>
-    <div className="device-details">{[['Pin', '--%'], ['MAC', 'Chưa có dữ liệu'], ['Wi-Fi', 'Chưa có dữ liệu'], ['Cập nhật lần cuối', 'Chưa có dữ liệu']].map(([label, value]) => <div key={label}><span>{label}<strong>{value}</strong></span></div>)}</div>
-    <p className="subtitle">Đang chờ API thông tin thiết bị.</p>
+import { Cpu } from 'lucide-react';
+
+export default function DeviceCard({ deviceId, device }) {
+  const lastSeen = device?.last_seen ? new Date(device.last_seen).toLocaleString('vi-VN') : 'Chưa có dữ liệu';
+  const status = device ? (device.status === 'ONLINE' ? 'Đang online' : 'Đang offline') : 'Chưa thấy thiết bị';
+  return <article className="panel device-card" id="device">
+    <div className="panel-heading"><div><p className="section-kicker">THIẾT BỊ</p><h2>{deviceId}</h2></div></div>
+    <div className="device-hero"><div className="device-orb"><Cpu size={32} /></div>
+      <div><strong>Vòng tay thông minh</strong><p>{status}</p></div>
+    </div>
+    <div className="device-details">
+      <div><span>MAC</span><strong>{device?.mac_address || 'Chưa có dữ liệu'}</strong></div>
+      <div><span>Heartbeat cuối</span><strong>{lastSeen}</strong></div>
+    </div>
   </article>;
 }

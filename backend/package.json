@@ -17,6 +17,7 @@
     "test:command-postgres": "node --test test/command.integration.js",
     "latency:report": "node scripts/latency_report.js",
     "demo:device": "node scripts/demo_device.js",
+    "demo:verify": "node scripts/verify_software_flow.js",
     "test:telemetry-postgres": "node --test test/telemetrySimulator.integration.js"
   },
   "dependencies": {

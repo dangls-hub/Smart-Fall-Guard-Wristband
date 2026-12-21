@@ -1,6 +1,6 @@
 # Hợp đồng MQTT mục tiêu
 
-Backend subscribe `fallguard/v1/devices/+/+`, log topic/JSON và bỏ qua JSON lỗi. Khi bật `HEARTBEAT_ENABLED=true`, backend xử lý heartbeat và LWT. `alert` và `sync` được kiểm tra, lưu PostgreSQL chống trùng theo `(device_id, event_id)`, ACK sau commit và phát Socket.io khi có bản ghi mới. Xem [luồng cảnh báo](REALTIME_ALERTS.md). SP3-BE-02 publish `commands` từ `POST /api/devices/:id/command` và xử lý `command_ack` (mục [Lệnh downlink](#lệnh-downlink--sp3-be-02)). Backend nhận `telemetry`, phát Socket.io `TELEMETRY_UPDATE` và lưu `telemetry_logs` (mục [Telemetry](#telemetry)). Firmware tương ứng vẫn cần tích hợp.
+Backend subscribe `fallguard/v1/devices/+/+`, log topic/JSON và bỏ qua JSON lỗi. Khi bật `HEARTBEAT_ENABLED=true`, backend xử lý heartbeat và LWT. `alert` và `sync` được kiểm tra, lưu PostgreSQL chống trùng theo `(device_id, event_id)`, ACK sau commit và phát Socket.io khi có bản ghi mới. Xem [luồng cảnh báo](REALTIME_ALERTS.md). SP3-BE-02 publish `commands` từ `POST /api/devices/:id/command` và xử lý `command_ack` (mục [Lệnh downlink](#lệnh-downlink--sp3-be-02)). Backend nhận `telemetry`, phát Socket.io `TELEMETRY_UPDATE` và lưu `telemetry_logs` (mục [Telemetry](#telemetry)). Firmware ESP8266 có heartbeat/LWT, telemetry, cảnh báo và gửi bù, xử lý lệnh và ACK. Kiểm tra độ ổn định kết nối trên bo thuộc lượt nghiệm thu phần cứng.
 
 Prefix: fallguard/v1/devices/{device_id}. Username mỗi thiết bị bằng device_id; backend dùng fallguard_backend. ID chỉ dùng chữ, số, dấu gạch dưới/gạch ngang; không chứa /, +, #. Server phải đối chiếu ID trong payload với ID trong topic.
 
@@ -113,6 +113,4 @@ Heartbeat sử dụng `{"device_id":"esp32_001","status":"ONLINE"}`. Backend đ�
 
 Thiết bị đăng ký LWT QoS 1 có retain trên cùng topic với payload `{"device_id":"esp32_001","status":"OFFLINE","reason":"UNEXPECTED_DISCONNECT"}`. Backend nhận LWT mới và chuyển OFFLINE, giữ nguyên `last_seen`. Firmware cần gửi ONLINE lại khi reconnect. Đo LWT riêng vì khi mất đường truyền, thời điểm broker nhận ra mất kết nối phụ thuộc MQTT keepalive.
 
-Phải chọn MQTT client firmware hỗ trợ publish QoS 1 và TLS. Xác nhận khả năng thư viện trước khi khóa dependencies; không suy ra QoS publish từ QoS subscribe. Với ESP-MQTT, cân nhắc enqueue để không chặn vòng cảm biến, và vẫn cần queue bền vững qua reboot.
-
-Nguồn: [ESP-MQTT publish/enqueue](https://docs.espressif.com/projects/esp-mqtt/en/latest/esp32/).
+Firmware ESP8266 dùng espMqttClient để publish QoS 1 và BearSSL để xác minh CA và tên DNS của broker. Hàng đợi LittleFS giữ sự kiện qua reboot. Đo nhịp lấy mẫu và số lần tràn FIFO khi bo bắt tay lại TLS. [Tài liệu espMqttClient](https://github.com/bertmelis/espMqttClient/tree/v1.7.3) · [Xác minh TLS với BearSSL](https://arduino-esp8266.readthedocs.io/en/latest/esp8266wifi/bearssl-client-secure-class.html)

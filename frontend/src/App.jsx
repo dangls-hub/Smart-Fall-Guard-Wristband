@@ -1,19 +1,18 @@
 import VirtualSimulator from './components/VirtualSimulator.jsx';
 import DeviceControls from './components/DeviceControls.jsx';
 import EvaluationPanel from './components/EvaluationPanel.jsx';
-import { useState } from 'react';
 import { Activity, BellRing, Cloud, LayoutDashboard, ShieldCheck } from 'lucide-react';
 import AlertHistoryTable from './components/AlertHistoryTable.jsx';
 import DeviceCard from './components/DeviceCard.jsx';
 import TelemetryChartCard from './components/TelemetryChartCard.jsx';
 import EmergencyModal from './components/EmergencyModal.jsx';
 import { useSocket } from './hooks/useSocket.js';
+import { nextEmergency } from './lib/dashboardData.js';
 import './styles.css';
 export default function App() {
   const deviceId = import.meta.env.VITE_DEVICE_ID || 'esp32_001';
-  const { connected, points, alerts, error } = useSocket(deviceId);
-  const [resolved, setResolved] = useState([]);
-  const active = alerts.find(a => !resolved.includes(a.event_id));
+  const { connected, points, alerts, device, error, apiError, markResolved } = useSocket(deviceId);
+  const active = nextEmergency(alerts);
   return <div className="app-shell">
     <aside className="sidebar" aria-label="Điều hướng chính">
       <div className="brand"><div className="brand-mark"><ShieldCheck size={24} /></div><div><strong>Fall-Guard</strong><span>WRISTBAND</span></div></div>
@@ -22,15 +21,15 @@ export default function App() {
     </aside>
     <main className="dashboard" id="dashboard">
       <header className="topbar"><div><p className="eyebrow">NHÓM 4 · GEHIHI</p><h1>Trung tâm giám sát</h1><p className="subtitle">Theo dõi an toàn cho vòng tay Smart Fall-Guard.</p></div><div className="cloud-status" role="status"><Cloud size={18} />{connected ? 'Realtime đã kết nối' : 'Realtime chưa kết nối'}</div></header>
-      {error && <p className="connection-notice" role="status">{error} Dữ liệu trên màn hình có thể chưa được cập nhật.</p>}
+      {(error || apiError) && <p className="connection-notice" role="status">{error || apiError} Dữ liệu trên màn hình có thể chưa được cập nhật.</p>}
       <section className="stats-grid" aria-label="Thông tin nhanh">
         <div className="stat-card"><span>THIẾT BỊ THEO DÕI</span><strong>01</strong><small>{deviceId}</small></div>
-        <div className="stat-card"><span>CẢNH BÁO TRONG PHIÊN</span><strong>{alerts.length}</strong><small>{alerts.filter(a => !resolved.includes(a.event_id)).length} chưa xử lý</small></div>
+        <div className="stat-card"><span>CẢNH BÁO GẦN ĐÂY</span><strong>{alerts.length}</strong><small>{alerts.filter(alert => !alert.is_resolved).length} chưa xử lý</small></div>
         <div className="stat-card"><span>MẪU GIA TỐC</span><strong>{points.length}<em> / 20</em></strong><small>{points.length ? 'Cửa sổ dữ liệu gần nhất' : 'Chờ dữ liệu cảm biến'}</small></div>
       </section>
-      <section className="content-grid"><DeviceCard deviceId={deviceId} /><TelemetryChartCard points={points} /></section>
-      <AlertHistoryTable alerts={alerts} resolved={resolved} /><DeviceControls deviceId={deviceId} /><VirtualSimulator deviceId={deviceId} /><EvaluationPanel />
+      <section className="content-grid"><DeviceCard deviceId={deviceId} device={device} /><TelemetryChartCard points={points} /></section>
+      <AlertHistoryTable alerts={alerts} onResolved={markResolved} /><DeviceControls deviceId={deviceId} /><VirtualSimulator deviceId={deviceId} /><EvaluationPanel />
     </main>
-    {active && <EmergencyModal key={active.event_id} alert={active} onResolved={id => setResolved(ids => [...ids, id])} />}
+    {active && <EmergencyModal key={active.key} alert={active} onResolved={markResolved} />}
   </div>;
 }

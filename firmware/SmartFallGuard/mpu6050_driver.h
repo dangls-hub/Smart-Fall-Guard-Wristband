@@ -2,6 +2,8 @@
 #ifndef MPU6050_DRIVER_H
 #define MPU6050_DRIVER_H
 
+#include <stdint.h>
+
 struct MotionData {
     float ax;
     float ay;
@@ -17,5 +19,9 @@ struct MotionData {
 bool initMPU6050();
 // Leaves data unchanged if a complete sample could not be read.
 bool readMPU6050(MotionData& data);
+
+bool startMpuFifo();
+bool mpuFifoSamples(uint16_t& samples, bool& overflow);
+bool readMpuFifo(MotionData& data);
 
 #endif

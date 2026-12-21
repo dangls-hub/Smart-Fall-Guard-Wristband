@@ -11,6 +11,12 @@ constexpr uint8_t kFilterConfig = 0x1A;
 constexpr uint8_t kGyroConfig = 0x1B;
 constexpr uint8_t kAccelConfig = 0x1C;
 constexpr uint8_t kAccelData = 0x3B;
+constexpr uint8_t kFifoChannels = 0x23;
+constexpr uint8_t kInterruptStatus = 0x3A;
+constexpr uint8_t kUserControl = 0x6A;
+constexpr uint8_t kFifoCount = 0x72;
+constexpr uint8_t kFifoData = 0x74;
+constexpr uint8_t kFrameBytes = 12;
 constexpr uint8_t kPowerManagement = 0x6B;
 constexpr uint8_t kWhoAmI = 0x75;
 constexpr float kAccelLsbPerG = 4096.0f;
@@ -60,21 +66,53 @@ bool initMPU6050() {
     return true;
 }
 
+namespace {
+void decodeMotion(const uint8_t* raw, const uint8_t* gyro, MotionData& data) {
+    data.ax = signedWord(raw) / kAccelLsbPerG;
+    data.ay = signedWord(raw + 2) / kAccelLsbPerG;
+    data.az = signedWord(raw + 4) / kAccelLsbPerG;
+    data.gx = signedWord(gyro) / kGyroLsbPerDegreePerSecond;
+    data.gy = signedWord(gyro + 2) / kGyroLsbPerDegreePerSecond;
+    data.gz = signedWord(gyro + 4) / kGyroLsbPerDegreePerSecond;
+    const float yzSquared = data.ay * data.ay + data.az * data.az;
+    data.svm = sqrtf(data.ax * data.ax + yzSquared);
+    data.accelPitchDegrees = atan2f(-data.ax, sqrtf(yzSquared)) * RAD_TO_DEG;
+}
+}
+
 bool readMPU6050(MotionData& data) {
     uint8_t raw[14];
     if (!readRegisters(kAccelData, raw, sizeof(raw))) {
         return false;
     }
+    decodeMotion(raw, raw + 8, data);
+    return true;
+}
 
-    data.ax = signedWord(raw) / kAccelLsbPerG;
-    data.ay = signedWord(raw + 2) / kAccelLsbPerG;
-    data.az = signedWord(raw + 4) / kAccelLsbPerG;
-    // Bytes 6 and 7 hold temperature.
-    data.gx = signedWord(raw + 8) / kGyroLsbPerDegreePerSecond;
-    data.gy = signedWord(raw + 10) / kGyroLsbPerDegreePerSecond;
-    data.gz = signedWord(raw + 12) / kGyroLsbPerDegreePerSecond;
-    const float yzSquared = data.ay * data.ay + data.az * data.az;
-    data.svm = sqrtf(data.ax * data.ax + yzSquared);
-    data.accelPitchDegrees = atan2f(-data.ax, sqrtf(yzSquared)) * RAD_TO_DEG;
+bool startMpuFifo() {
+    // Disable the FIFO before resetting. Only accel and all three gyro axes enter it.
+    return writeRegister(kUserControl, 0x00) && writeRegister(kUserControl, 0x04) &&
+           writeRegister(kFifoChannels, 0x78) && writeRegister(kUserControl, 0x40);
+}
+
+bool mpuFifoSamples(uint16_t& samples, bool& overflow) {
+    uint8_t status;
+    uint8_t count[2];
+    if (!readRegisters(kInterruptStatus, &status, 1) ||
+        !readRegisters(kFifoCount, count, sizeof(count))) {
+        return false;
+    }
+    const uint16_t bytes = (static_cast<uint16_t>(count[0]) << 8) | count[1];
+    overflow = (status & 0x10) != 0 || bytes >= 1024;
+    samples = bytes / kFrameBytes;
+    return true;
+}
+
+bool readMpuFifo(MotionData& data) {
+    uint8_t frame[kFrameBytes];
+    if (!readRegisters(kFifoData, frame, sizeof(frame))) {
+        return false;
+    }
+    decodeMotion(frame, frame + 6, data);
     return true;
 }

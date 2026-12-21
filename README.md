@@ -2,7 +2,7 @@
 
 Dự án Bài tập lớn IoT — Nhóm 4, GEHIHI. Kế hoạch triển khai: 01/11–30/11/2026.
 
-> **Tiến độ 19/12/2026.** `main` đã có REST API, ingest cảnh báo MQTT → PostgreSQL → Socket.io, downlink, tích hợp Telegram/email và dashboard có modal cảnh báo, biểu đồ realtime, simulator chạy trong trình duyệt. Backend nhận telemetry MQTT, lưu `telemetry_logs` và phát Socket.io `TELEMETRY_UPDATE`; lưu lượt chạy Virtual Simulator (`POST /api/simulator/runs`); `npm run demo:device -- --fall` giả lập vòng tay qua MQTT thật để demo không cần phần cứng ([REALTIME_ALERTS.md](docs/REALTIME_ALERTS.md#demo-không-cần-phần-cứng)). Firmware ESP8266 chính và gửi bù offline còn chờ triển khai. Chưa nghiệm thu toàn tuyến trên vòng tay. Xem [tiến độ và thứ tự triển khai](docs/PROJECT_STATUS.md).
+> **Tiến độ 21/12/2026.** `main` đã có REST API, ingest cảnh báo MQTT → PostgreSQL → Socket.io, downlink, tích hợp Telegram/email và dashboard có modal cảnh báo, biểu đồ realtime, simulator chạy trong trình duyệt. Backend nhận telemetry MQTT, lưu `telemetry_logs` và phát Socket.io `TELEMETRY_UPDATE`; lưu lượt chạy Virtual Simulator (`POST /api/simulator/runs`); `npm run demo:device -- --fall` giả lập vòng tay qua MQTT thật để demo không cần phần cứng ([REALTIME_ALERTS.md](docs/REALTIME_ALERTS.md#demo-không-cần-phần-cứng)). Firmware ESP8266 có lấy mẫu và FSM, MQTT/TLS, hàng đợi LittleFS và xử lý lệnh. [Kết quả kiểm thử phần mềm và cách chạy demo](docs/SOFTWARE_VALIDATION.md). Chờ nghiệm thu trên vòng tay. Xem [tiến độ và thứ tự triển khai](docs/PROJECT_STATUS.md).
 
 ## 1. Kiến trúc mục tiêu
 
@@ -56,7 +56,7 @@ Bo hiện dùng là **Wemos D1 mini ESP8266**. Dùng [sơ đồ Rev B cập nh�
 | Buzzer thụ động | D5 (14) → mạch driver | PWM 2 kHz; theo mạch transistor trong JSON |
 | LED ngoài | D7 (13) → điện trở → LED → GND | Không dùng D3/D4/D8, là các chân liên quan boot |
 
-D1/D2 là nhãn trên bo, không phải GPIO1/GPIO2. Chạy USB trước; hai sketch thử I²C/I/O và Wi-Fi đã có mã nhưng chưa có bằng chứng nạp bo. Chương trình chính, driver và FSM vẫn là khung TODO.
+D1/D2 là nhãn trên bo, không phải GPIO1/GPIO2. Chạy USB trước; hai sketch thử I²C/I/O và Wi-Fi đã có mã nhưng chưa có bằng chứng nạp bo. Firmware chính đã build, có driver FIFO 50 Hz và máy trạng thái cảnh báo.
 
 Đường nguồn pin trong sơ đồ hiện tại:
 

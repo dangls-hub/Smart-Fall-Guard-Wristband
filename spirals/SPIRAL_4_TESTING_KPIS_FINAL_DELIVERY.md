@@ -63,7 +63,7 @@ Kiểm tra khả năng phân biệt và chống báo giả của thuật toán:
   * **Nhiệm vụ:** Viết nội dung Chương 1 và Chương 3 trong Báo cáo BTL.
   * **Các bước thực hiện:**
     1. Soạn thảo Chương 1: Giới thiệu đề tài, khảo sát nhu cầu, phân tích ưu nhược điểm phần cứng Wemos D1 mini ESP8266 và cảm biến MPU6050.
-    2. Soạn thảo Chương 3: Sơ đồ nguyên lý chi tiết, giải thuật toán nhận diện ngã 4 giai đoạn, lưu đồ thuật toán và cơ chế lưu trữ SPIFFS.
+    2. Soạn thảo Chương 3: Sơ đồ nguyên lý chi tiết, giải thuật toán nhận diện ngã 4 giai đoạn, lưu đồ thuật toán và cơ chế lưu trữ LittleFS.
   * **File bàn giao:** Chương 1 & Chương 3 trong file Báo cáo Word.
   * **Thời gian:** 26/11/2026 – 28/11/2026 (12 giờ làm việc).
 
@@ -75,7 +75,7 @@ Kiểm tra khả năng phân biệt và chống báo giả của thuật toán:
   * **Các bước thực hiện:**
     1. Sử dụng công cụ `jmeter` hoặc script giả lập 50 thiết bị kết nối đồng thời vào Mosquitto Broker để đo tải CPU/RAM trên máy chủ.
     2. Thực hiện 10 lần rút nguồn đột ngột thiết bị để bấm giờ xem sau bao nhiêu giây hệ thống phát hiện trạng thái `OFFLINE` (Yêu cầu $\le 15s$).
-    3. Thực hiện ngắt router Wi-Fi 5 phút, cho thiết bị phát hiện ngã, sau đó bật lại router để ghi nhận tỷ lệ gửi bù dữ liệu từ SPIFFS lên CSDL (Yêu cầu $100\%$).
+    3. Thực hiện ngắt router Wi-Fi 5 phút, cho thiết bị phát hiện ngã, sau đó bật lại router để ghi nhận tỷ lệ gửi bù dữ liệu từ LittleFS lên CSDL (Yêu cầu $100\%$).
   * **File bàn giao:** `docs/INFRA_TEST_REPORT.md`.
   * **Thời gian:** 22/11/2026 – 25/11/2026 (14 giờ làm việc).
 

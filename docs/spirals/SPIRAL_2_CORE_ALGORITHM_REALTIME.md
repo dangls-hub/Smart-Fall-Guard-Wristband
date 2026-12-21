@@ -30,7 +30,7 @@
 
 ### 🛠️ 1. Phạm Việt Tiến – Embedded & Firmware Lead
 * **Task ID: SP2-HW-01**
-  * **Tiến độ:** Đã build driver đọc accel/gyro và sketch đo số mẫu theo thời gian. Chờ log trên bo, hiệu chuẩn và lọc bù.
+  * **Tiến độ:** Đã triển khai driver FIFO 50 Hz, hiệu chuẩn gyro và lọc bù hướng trọng lực. Chờ log trên bo.
   * **Nhiệm vụ:** Viết Driver đọc MPU6050 tần số 50Hz và tính toán thông số vector chuyển động.
   * **Các bước thực hiện:**
     1. Lập trình đọc thanh ghi cảm biến MPU6050 qua I2C mỗi 20ms ($50Hz$) sử dụng bộ đếm `millis()`.

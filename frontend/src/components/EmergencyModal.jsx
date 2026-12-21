@@ -1,5 +1,6 @@
 ﻿import { useEffect, useRef, useState } from 'react';
 import { SERVER_URL } from '../hooks/useSocket.js';
+import { resolveAlert } from '../lib/dashboardData.js';
 export default function EmergencyModal({ alert, onResolved }) {
   const dialog = useRef(null);
   const audio = useRef(null);
@@ -35,19 +36,19 @@ export default function EmergencyModal({ alert, onResolved }) {
     setBusy(true);
     setMessage('');
     try {
-      const response = await fetch(`${SERVER_URL}/api/events/${encodeURIComponent(alert.id ?? alert.event_id)}/resolve`, { method: 'POST', signal: AbortSignal.timeout(10000) });
-      if (!response.ok) throw new Error();
-      onResolved(alert.event_id);
+      await resolveAlert(SERVER_URL, alert);
+      onResolved(alert.key);
     } catch { setMessage('Chưa xác nhận được với máy chủ. Cảnh báo vẫn đang mở; vui lòng thử lại.'); }
     finally { setBusy(false); }
   }
-  const phone = import.meta.env.VITE_CONTACT_PHONE;
+  const simulated = alert.source === 'simulator';
+  const phone = simulated ? null : import.meta.env.VITE_CONTACT_PHONE;
   const time = new Date(alert.occurred_at || alert.received_at);
   return <dialog ref={dialog} className="emergency-modal" aria-labelledby="emergency-title" aria-describedby="emergency-description" onCancel={event => event.preventDefault()}>
     <div className="emergency-content"><p className="section-kicker">CẢNH BÁO KHẨN CẤP</p><h2 id="emergency-title">Phát hiện té ngã</h2>
-      <p id="emergency-description">Kiểm tra tình trạng người đeo và liên hệ người hỗ trợ.</p>
+      <p id="emergency-description">{simulated ? 'Cảnh báo mô phỏng dùng để kiểm tra hệ thống.' : 'Kiểm tra tình trạng người đeo và liên hệ người hỗ trợ.'}</p>
       <dl><dt>Thiết bị</dt><dd>{alert.device_id}</dd><dt>Gia tốc đỉnh</dt><dd>{Number.isFinite(alert.svm_peak) ? `${alert.svm_peak.toFixed(2)} g` : 'Chưa có dữ liệu'}</dd><dt>Thời gian</dt><dd>{Number.isNaN(time.getTime()) ? 'Chưa xác định' : time.toLocaleString('vi-VN')}</dd></dl>
-      <div className="emergency-actions"><button onClick={resolve} disabled={busy}>{busy ? 'Đang xác nhận…' : 'Xác nhận đã hỗ trợ'}</button>{phone ? <a href={`tel:${phone}`}>Gọi người hỗ trợ</a> : <span>Chưa cấu hình số người hỗ trợ.</span>}</div>
+      <div className="emergency-actions"><button onClick={resolve} disabled={busy}>{busy ? 'Đang xác nhận…' : 'Xác nhận đã hỗ trợ'}</button>{phone ? <a href={`tel:${phone}`}>Gọi người hỗ trợ</a> : simulated ? null : <span>Chưa cấu hình số người hỗ trợ.</span>}</div>
       <button className="text-button" onClick={async () => { if (sound) { await audio.current?.suspend(); setSound(false); } else await enableSound(); }}>{sound ? 'Tắt âm báo' : 'Bật âm báo'}</button>
       {!sound && <p>Trình duyệt có thể yêu cầu bấm “Bật âm báo” để phát âm thanh.</p>}<p role="status">{message}</p>
     </div>

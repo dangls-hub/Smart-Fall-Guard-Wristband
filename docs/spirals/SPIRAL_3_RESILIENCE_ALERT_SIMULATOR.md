@@ -9,7 +9,7 @@
 ---
 
 ## 1. MỤC TIÊU CỐT LÕI CỦA SPIRAL 3
-1. Cài đặt cơ chế lưu trữ ngoại tuyến (Offline Buffer) vào bộ nhớ Flash ESP32 bằng SPIFFS/LittleFS khi mất kết nối Wi-Fi.
+1. Cài đặt cơ chế lưu trữ ngoại tuyến (Offline Buffer) vào bộ nhớ Flash ESP32 bằng LittleFS/LittleFS khi mất kết nối Wi-Fi.
 2. Xây dựng cơ chế tự động gửi bù (Sync Telemetry/Alert) ngay khi kết nối Wi-Fi được khôi phục, đảm bảo không mất mát dữ liệu sự cố.
 3. Hoàn thiện tính năng truyền lệnh hai chiều (Downlink): Gửi lệnh từ Web Dashboard xuống vòng tay (`CANCEL_ALARM`, `FIND_DEVICE`, `CONFIG_THRESHOLD`).
 4. Tích hợp Webhook cảnh báo khẩn cấp đa kênh: Tự động gửi tin nhắn báo động kèm thông số lực va chạm tới Telegram Bot và Email của người thân.
@@ -30,12 +30,13 @@
 
 ### 🛠️ 1. Phạm Việt Tiến – Embedded & Firmware Lead
 * **Task ID: SP3-HW-01**
-  * **Nhiệm vụ:** Lập trình Bộ đệm ngoại tuyến bằng bộ nhớ Flash SPIFFS (Offline Data Buffer).
+  * **Tiến độ:** Đã có hàng đợi LittleFS, retry và xác nhận STORED. Cần thử mất nguồn và Wi-Fi trên bo.
+  * **Nhiệm vụ:** Lập trình Bộ đệm ngoại tuyến bằng bộ nhớ Flash LittleFS (Offline Data Buffer).
   * **Các bước thực hiện:**
-    1. Mount SPIFFS mà không tự format khi mount lỗi; báo lỗi và có quy trình khôi phục để tránh tự xóa hàng đợi.
+    1. Mount LittleFS mà không tự format khi mount lỗi; báo lỗi và có quy trình khôi phục để tránh tự xóa hàng đợi.
     2. Tạo event_id và ghi sự kiện vào hàng đợi bền vững trước lần gửi đầu tiên, kể cả khi online; giới hạn queue và ghi atomic.
     3. Reconnect không chặn vòng cảm biến; gửi từng sự kiện qua sync với cùng event_id, chỉ dọn sự kiện sau event_ack=STORED từ backend sau commit; mất ACK thì retry.
-  * **File bàn giao:** `firmware/SmartFallGuard/spiffs_buffer.h`, `firmware/SmartFallGuard/spiffs_buffer.cpp`.
+  * **File bàn giao:** `firmware/SmartFallGuard/offline_queue.h`, `firmware/SmartFallGuard/offline_queue.cpp`.
   * **Thời gian:** 15/11/2026 – 17/11/2026 (12 giờ làm việc).
 
 * **Task ID: SP3-HW-02**
@@ -118,7 +119,7 @@
 ---
 
 ## 4. TIÊU CHÍ NGHIỆM THU SPIRAL 3 (DEFINITION OF DONE - DoD)
-* [ ] Rút dây mạng Wi-Fi: ESP32 vẫn phát hiện ngã, lưu vào Flash SPIFFS; khi cắm lại Wi-Fi, tự động gửi bù gói tin lên Server.
+* [ ] Rút dây mạng Wi-Fi: ESP32 vẫn phát hiện ngã, lưu vào Flash LittleFS; khi cắm lại Wi-Fi, tự động gửi bù gói tin lên Server.
 * [ ] Rút nguồn đột ngột ESP32: Dashboard và Server phát hiện chuyển trạng thái `OFFLINE` với mục tiêu 15s; đo riêng LWT và timeout heartbeat.
 * [ ] Bấm nút "Tìm vòng tay" trên Web: Vòng tay nhận được lệnh và còi Buzzer kêu bíp bíp tức thì.
 * [ ] Sau CONFIRMED_FALL khi online: Tin nhắn cảnh báo kèm thông số gửi về Telegram Bot người thân trong vòng $\le 3s$.
