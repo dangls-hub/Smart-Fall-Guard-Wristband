@@ -75,7 +75,7 @@
   * **Nhiệm vụ:** Tích hợp Webhook thông báo người thân qua Telegram Bot & Email.
   * **Các bước thực hiện:**
     1. Tạo Telegram Bot thông qua `@BotFather`, lấy Token và Chat ID người giám hộ.
-    2. Cài đặt thư viện `node-telegram-bot-api` và `nodemailer`.
+    2. Gọi Telegram Bot API trực tiếp bằng `fetch` của Node.js 22 (không dùng `node-telegram-bot-api`, xem [WEBHOOK_ALERTS.md](../docs/WEBHOOK_ALERTS.md)) và cài `nodemailer`.
     3. Viết module `backend/services/webhookAlert.js`: Khi phát hiện sự kiện té ngã khẩn cấp, tự động định dạng tin nhắn HTML có còi cảnh báo, vị trí, lực va chạm và gửi ngay tới nhóm Telegram của gia đình.
     4. Thêm nút tương tác Inline Keyboard trên tin nhắn Telegram: `[Đã hỗ trợ an toàn]` hoặc `[Báo nhầm]`.
   * **File bàn giao:** `backend/services/webhookAlert.js`.

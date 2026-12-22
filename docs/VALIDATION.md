@@ -573,3 +573,10 @@ Chưa kiểm chứng / giới hạn:
 - `simulator_runs` chỉ lưu, chưa có API đọc lại; lượt mô phỏng không kích hoạt cảnh báo. Demo luồng cảnh báo dùng `demo:device`.
 - Chưa có chính sách xóa telemetry cũ (khoảng 43.200 dòng/ngày/thiết bị); chỉ mục `(device_id, created_at)` nằm trong migration của Nam.
 - Không có xác thực: mọi client tới được backend đều gửi được lượt mô phỏng và đọc telemetry mọi thiết bị. Giữ backend ở loopback.
+## Vá phụ thuộc backend — 21/12/2026
+
+`npm audit fix` (không `--force`) trong `backend/`: `engine.io` 6.6.11 → 6.6.13, `socket.io-adapter` 2.5.8 → 2.5.9, `ws` 8.21.3 → 8.23.3 (dùng chung cho `socket.io`, `socket.io-client` và `mqtt`). `socket.io` giữ 4.8.4, `package.json` không đổi. Hết 3 advisory high (GHSA-v775-f652-7rv6, GHSA-c8pq-854x-25q2, GHSA-37g9-w4hg-h9qr) ghi ở mục SP3-BE-01; `npm audit` báo 0 lỗ hổng.
+
+Node.js 22: `npm test` **126/126**, gồm các ca Socket.io chạy client thật qua HTTP.
+
+Frontend còn advisory của `esbuild` qua `vite` ≤ 6.4.5 (chỉ ảnh hưởng dev server). Bản vá cần nâng Vite lên major mới, để nhóm frontend quyết định.
