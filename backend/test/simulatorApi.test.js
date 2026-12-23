@@ -5,6 +5,7 @@ const http = require('node:http');
 const express = require('express');
 const { createApiRouter, apiErrorHandler } = require('../routes/api');
 const { parseRun, MAX_SAMPLES } = require('../controllers/simulatorController');
+const { createAlertIngest } = require('../services/alertIngest');
 
 // POST /api/simulator/runs over real HTTP with an in-memory database double.
 // Real PostgreSQL: test/telemetrySimulator.integration.js.
@@ -146,4 +147,60 @@ test('simulator alert endpoint uses the shared ingest pipeline', async t => {
     assert.equal(response.status, 202);
     assert.deepEqual((await response.json()).data, { event_id: 'sim-alert-1', status: 'ACCEPTED', source: 'simulator' });
     assert.equal(emitted.length, 1);
+});
+// Real alert ingest behind the HTTP route: validation, storage failure and shutdown.
+async function serveIngest(t, { failDb = false, stopped = false } = {}) {
+    const stored = [];
+    const topics = [];
+    const quiet = { info() {}, warn() {}, error() {} };
+    const db = { async query(text, values) {
+        if (failDb) throw new Error('connection refused');
+        stored.push(values[0]);
+        return { rows: [{ id: 1, device_id: values[0], event_id: values[1] }] };
+    } };
+    const ingest = createAlertIngest({ db, logger: quiet, emitFall() {}, publish: async topic => { topics.push(topic); } });
+    if (stopped) await ingest.stop();
+    const app = express();
+    app.use(express.json());
+    app.set('fallguard:alertIngest', ingest);
+    app.use('/api', createApiRouter({ db, logger: quiet, alertIngest: ingest }));
+    app.use('/api', apiErrorHandler(quiet));
+    const server = http.createServer(app).listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    t.after(() => { server.closeAllConnections(); server.close(); });
+    const post = async body => {
+        const response = await fetch(`http://127.0.0.1:${server.address().port}/api/simulator/alerts`, {
+            method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
+            signal: AbortSignal.timeout(2000) });
+        return { status: response.status, body: await response.json() };
+    };
+    return { post, stored, topics };
+}
+
+const simAlert = deviceId => ({ event_id: 'sim-alert-2', device_id: deviceId, event: 'FALL_CONFIRMED', source: 'simulator' });
+
+test('simulator alert rejects device IDs that are not valid MQTT device IDs', async t => {
+    const { post, stored, topics } = await serveIngest(t);
+    for (const deviceId of ['esp32_001/#', ' esp32 ', 'd'.repeat(65)]) {
+        const { status, body } = await post(simAlert(deviceId));
+        assert.equal(status, 400, deviceId);
+        assert.equal(body.error.code, 'INVALID_SIMULATOR_ALERT');
+    }
+    assert.deepEqual(stored, []);
+    assert.deepEqual(topics, []);
+    const ok = await post(simAlert('esp32_001'));
+    assert.equal(ok.status, 202);
+    assert.deepEqual(stored, ['esp32_001']);
+    assert.deepEqual(topics, ['fallguard/v1/devices/esp32_001/event_ack']);
+});
+
+test('simulator alert answers 503 when the alert cannot be stored or ingest is stopping', async t => {
+    const down = await serveIngest(t, { failDb: true });
+    const failed = await down.post(simAlert('esp32_001'));
+    assert.equal(failed.status, 503);
+    assert.equal(failed.body.error.code, 'ALERT_INGEST_UNAVAILABLE');
+    const stopping = await serveIngest(t, { stopped: true });
+    const refused = await stopping.post(simAlert('esp32_001'));
+    assert.equal(refused.status, 503);
+    assert.equal(refused.body.error.code, 'ALERT_INGEST_UNAVAILABLE');
 });

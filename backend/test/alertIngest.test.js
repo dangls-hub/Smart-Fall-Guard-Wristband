@@ -116,6 +116,10 @@ test('parseAlert rejects malformed or out-of-range fields', () => {
         array: ['esp32_001', []],
         'event type': ['esp32_001', payload({ event: 'FALL' })],
         source: ['esp32_001', payload({ source: 'test' })],
+        // Same string in "topic" and payload, as the HTTP simulator route passes it.
+        'device_id wildcard': ['esp32_001/#', payload({ device_id: 'esp32_001/#' })],
+        'device_id spaces': [' esp32 ', payload({ device_id: ' esp32 ' })],
+        'device_id long': ['d'.repeat(65), payload({ device_id: 'd'.repeat(65) })],
         'event_id chars': ['esp32_001', payload({ event_id: 'a/b' })],
         'event_id long': ['esp32_001', payload({ event_id: 'x'.repeat(65) })],
         'boot_id type': ['esp32_001', payload({ boot_id: 5 })],

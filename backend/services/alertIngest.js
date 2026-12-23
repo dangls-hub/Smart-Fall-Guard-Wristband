@@ -33,6 +33,9 @@ const optionalNumber = (value, min, max) => value === undefined || value === nul
 // Returns the normalized alert or a short reason; never trusts the topic/payload mismatch.
 function parseAlert(topicDeviceId, data) {
     if (!data || typeof data !== 'object' || Array.isArray(data)) return { reason: 'payload is not an object' };
+    // The MQTT topic regex already limits the ID; the HTTP simulator route does not, and the
+    // ID ends up in the devices table and in the event_ack topic.
+    if (typeof data.device_id !== 'string' || !ID.test(data.device_id)) return { reason: 'invalid device_id' };
     if (data.device_id !== topicDeviceId) return { reason: 'device_id does not match topic' };
     if (typeof data.event_id !== 'string' || !ID.test(data.event_id)) return { reason: 'invalid event_id' };
     if (data.event !== 'FALL_CONFIRMED') return { reason: 'event must be FALL_CONFIRMED' };
@@ -75,7 +78,7 @@ function createAlertIngest({ db, publish, emitFall, logger = console, now = () =
         } catch {
             // No ACK: the device keeps the event queued and retries with the same event_id.
             logger.error(`[Alert] Cannot store ${alert.device_id}/${alert.event_id}; waiting for device retry`);
-            return { accepted: false, reason: 'alert could not be stored' };
+            return { accepted: false, unavailable: true, reason: 'alert could not be stored' };
         }
         const isNew = rows.length === 1;
         latency.mark('D', { event_id: alert.event_id, device_id: alert.device_id, source: alert.source,
@@ -122,7 +125,7 @@ function createAlertIngest({ db, publish, emitFall, logger = console, now = () =
         latency.mark('B', { event_id: alert.event_id, device_id: alert.device_id, source: alert.source }, receivedAt);
         if (pending.size >= MAX_PENDING) {
             logger.warn(`[Alert] Too many alerts in progress; ${deviceId}/${alert.event_id} left for device retry`);
-            return Promise.resolve({ accepted: false, reason: 'too many alerts in progress' });
+            return Promise.resolve({ accepted: false, unavailable: true, reason: 'too many alerts in progress' });
         }
         const job = ingest(alert, receivedAt, startedAt, isSynced)
             .finally(() => pending.delete(job));
