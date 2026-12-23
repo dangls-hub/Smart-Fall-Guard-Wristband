@@ -13,6 +13,7 @@ Phụ trách: Nguyễn Hữu Chính. Các endpoint dưới đây **đọc/ghi Po
 | POST | `/api/devices/:id/command` | Gửi lệnh downlink (SP3-BE-02) qua MQTT | 202 |
 | GET | `/api/devices/:id/commands` | 20 lệnh gần nhất của thiết bị và trạng thái | 200 |
 | POST | `/api/simulator/runs` | Lưu một lượt chạy của Virtual Simulator | 201 (mới) / 200 (gửi lại) |
+| POST | `/api/simulator/alerts` | Đưa cảnh báo mô phỏng vào luồng ingest như MQTT `alert` | 202 |
 
 Mọi response là JSON. Thành công: `{ "data": ..., "meta"?: ... }`, riêng `POST /api/simulator/runs` trả biên nhận ở cấp ngoài cùng theo hợp đồng với frontend. Lỗi: `{ "error": { "code", "message" } }`. Thời gian trả về dạng ISO-8601 UTC (`...Z`).
 
@@ -282,6 +283,24 @@ Biên nhận ở **cấp ngoài cùng**, không bọc trong `data`, đúng như 
 | Body sai | 400 | `INVALID_SIMULATOR_RUN` (message chỉ ra mẫu lỗi) |
 | Body không phải JSON / quá 100 kB | 400 / 413 | `INVALID_JSON` / `PAYLOAD_TOO_LARGE` |
 | CSDL chưa cấu hình/không truy cập được | 503 | `DATABASE_NOT_CONFIGURED` / `DATABASE_UNAVAILABLE` |
+
+## POST /api/simulator/alerts
+
+Đưa một cảnh báo ngã mô phỏng vào đúng luồng ingest của MQTT `alert`: kiểm tra payload, lưu `fall_events` chống trùng theo `(device_id, event_id)`, publish `event_ack`, phát `EMERGENCY_FALL_DETECTED` và gửi Telegram/email nếu đã bật. Body dùng schema alert trong [MQTT_TOPICS_SPEC.md](MQTT_TOPICS_SPEC.md#alert-và-sync), chỉ nhận các khóa của schema đó và bắt buộc `source: "simulator"`, nên sự kiện không tính vào KPI phần cứng. `device_id` theo cùng quy tắc ID với topic MQTT: chữ, số, `_`, `-`, tối đa 64 ký tự.
+
+```json
+{ "event_id": "0b6f7c1e-3a2d-4f5b-9c8e-1a2b3c4d5e6f", "device_id": "esp32_001", "event": "FALL_CONFIRMED",
+  "source": "simulator", "svm_peak": 3.4, "pitch": 68 }
+```
+
+| Trường hợp | Status | Kết quả |
+|---|---|---|
+| Đã nhận (mới hoặc gửi lại cùng `event_id`) | 202 | `{ "data": { "event_id", "status": "ACCEPTED", "source": "simulator" } }` |
+| Body sai, `device_id`/`event_id` không hợp lệ, `source` khác `simulator` | 400 | `INVALID_SIMULATOR_ALERT` |
+| Không lưu được (CSDL lỗi), quá nhiều cảnh báo đang xử lý hoặc backend đang dừng | 503 | `ALERT_INGEST_UNAVAILABLE`, client có thể thử lại cùng `event_id` |
+| Backend chạy không có PostgreSQL | 503 | `ALERT_INGEST_NOT_CONFIGURED` |
+
+API chưa có xác thực, chỉ dùng trong mạng demo.
 
 ## Lỗi chung
 

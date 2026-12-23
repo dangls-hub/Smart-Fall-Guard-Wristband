@@ -584,3 +584,15 @@ Chưa kiểm chứng / giới hạn:
 Node.js 22: `npm test` **126/126**, gồm các ca Socket.io chạy client thật qua HTTP.
 
 Frontend còn advisory của `esbuild` qua `vite` ≤ 6.4.5 (chỉ ảnh hưởng dev server). Bản vá cần nâng Vite lên major mới, để nhóm frontend quyết định.
+
+## Sửa `POST /api/simulator/alerts` — 23/12/2026
+
+Route mới (PR #26) gọi thẳng `alertIngest.submit` qua HTTP. Thử với ingest thật trước khi sửa:
+
+| Đầu vào | Trước | Sau |
+|---|---|---|
+| `device_id: "esp32_001/#"` hoặc có dấu cách | 202, lưu vào `devices`, publish `event_ack` lên topic chứa `#` | 400 `INVALID_SIMULATOR_ALERT`, không ghi CSDL, không publish |
+| CSDL lỗi khi lưu | 400 `INVALID_SIMULATOR_ALERT` | 503 `ALERT_INGEST_UNAVAILABLE` |
+| Gửi lúc backend đang dừng | Request treo, 1 unhandled rejection | 503 `ALERT_INGEST_UNAVAILABLE` |
+
+`parseAlert` kiểm tra `device_id` theo quy tắc ID của topic, nên MQTT không đổi hành vi (topic regex đã chặn từ trước). Ba test mới fail trên code cũ và đạt sau khi sửa. Node.js 22: `npm test` **130/130**. Frontend (`VirtualSimulator.jsx`) coi mọi status không 2xx là lỗi và giữ lượt trong hàng đợi, nên tương thích với 503.

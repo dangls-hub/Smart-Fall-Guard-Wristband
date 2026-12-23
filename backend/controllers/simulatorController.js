@@ -97,7 +97,14 @@ function createSimulatorController({ db, logger = console } = {}) {
             return sendError(res, 400, 'INVALID_SIMULATOR_ALERT', 'source phải là "simulator" và device_id là chuỗi.');
         }
         if (!ingest?.submit) return sendError(res, 503, 'ALERT_INGEST_NOT_CONFIGURED', 'Luồng cảnh báo chưa sẵn sàng.');
-        const result = await ingest.submit(body.device_id, body);
+        let result;
+        try {
+            result = await ingest.submit(body.device_id, body);
+        } catch {
+            // Ingest rejects only while the server is shutting down.
+            return sendError(res, 503, 'ALERT_INGEST_UNAVAILABLE', 'Luồng cảnh báo đang dừng.');
+        }
+        if (result.unavailable) return sendError(res, 503, 'ALERT_INGEST_UNAVAILABLE', 'Chưa lưu được cảnh báo, thử lại sau.');
         if (!result.accepted) return sendError(res, 400, 'INVALID_SIMULATOR_ALERT', result.reason);
         return res.status(202).json({ data: { event_id: result.event_id, status: 'ACCEPTED', source: 'simulator' } });
     };
