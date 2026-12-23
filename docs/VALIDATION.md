@@ -466,6 +466,18 @@ Giới hạn còn lại:
 
 Không tự đánh dấu nghiệm thu reviewer hoặc hoàn thành Spiral 3.
 
+## SP3-BE-01 gửi thật — 23/12/2026
+
+Môi trường: `main` tại `4bdbf36`, Node.js 22, `docker compose` của dự án (Mosquitto 2.1.2 có mật khẩu/ACL, PostgreSQL đã có migration 001–005), `HEARTBEAT_ENABLED=true`. Bot Telegram riêng trong một nhóm thử, Gmail SMTP `smtp.gmail.com:587` STARTTLS với mật khẩu ứng dụng. Token, chat ID và mật khẩu chỉ nằm trong `.env`.
+
+1. Kiểm tra đăng nhập SMTP bằng `transporter.verify()` trước khi gửi: đạt.
+2. `npm start` ghi `[Webhook] Telegram alerts enabled for 1 chat(s)` và `[Webhook] Email alerts enabled via smtp.gmail.com:587`.
+3. `npm run demo:device -- --fall --seconds 4` (tài khoản MQTT `esp32_001`, `source=simulator`) nhận `event_ack STORED`. Backend ghi `Stored and emitted ... in 48.1 ms`, `Telegram chat 1/1 sent for event #1`, `Email sent for event #1`.
+4. Nhóm Telegram nhận một tin "CẢNH BÁO NGÃ (MÔ PHỎNG)" với thiết bị, giờ Việt Nam, 3.40 g, pitch 68.0°, nguồn mô phỏng, mã sự kiện, và hai nút **Đã hỗ trợ an toàn** / **Báo nhầm**. Hộp thư đến nhận email HTML cùng nội dung (không vào Spam).
+5. Bấm **Đã hỗ trợ an toàn**: backend ghi `Event #1 resolved as safe via Telegram`, tin được sửa thành "✅ Đã hỗ trợ an toàn — <tên người bấm>, <giờ>" và bỏ nút. `GET /api/events` trả sự kiện #1 với `source: simulator`, `is_resolved: true`.
+
+Sau đó backend ghi một lần `Telegram polling failed (1x): ... UND_ERR_CONNECT_TIMEOUT; retrying` do mạng, rồi tự thử lại; không ảnh hưởng kết quả. Lượt thử dùng alert mô phỏng nên không tính vào KPI phần cứng. Ảnh chụp tin Telegram và email được nhóm lưu cho báo cáo, không đưa vào repo vì có địa chỉ email cá nhân.
+
 ## SP4-BE-01 (chuẩn bị) — 19/12/2026
 
 **Chưa thực hiện bất kỳ phép đo độ trễ đầu cuối thật nào.** Phần cứng (mốc A0/A1) và dashboard (mốc C) chưa sẵn sàng. `docs/LATENCY_TEST_RESULTS.xlsx` **không bị sửa**. Lượt này chỉ chuẩn bị công cụ và tài liệu.
