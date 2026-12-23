@@ -8,6 +8,7 @@ const ID = /^[a-zA-Z0-9_-]{1,64}$/;
 const MAX_SAMPLES = 300;
 const MAX_AXIS_G = 64;
 const RUN_KEYS = new Set(['run_id', 'source', 'samples']);
+const ALERT_KEYS = new Set(['event_id', 'device_id', 'event', 'source', 'boot_id', 'uptime_ms', 'occurred_at', 'svm_peak', 'pitch']);
 
 const STORE_RUN = `
     INSERT INTO simulator_runs (run_id, device_id, sample_count, samples, received_at)
@@ -83,7 +84,25 @@ function createSimulatorController({ db, logger = console } = {}) {
             device_id: stored.device_id, sample_count: stored.sample_count });
     });
 
-    return { storeRun };
+    // POST /api/simulator/alerts is intentionally separate from run storage: it is a
+    // demo-only ingress that executes the same alert ingest pipeline as MQTT and marks
+    // the event source as simulator so it never counts as hardware KPI evidence.
+    const submitAlert = async (req, res) => {
+        const ingest = req.app.get('fallguard:alertIngest');
+        const body = req.body;
+        if (!isPlainObject(body) || Object.keys(body).some(key => !ALERT_KEYS.has(key))) {
+            return sendError(res, 400, 'INVALID_SIMULATOR_ALERT', 'Body alert không hợp lệ.');
+        }
+        if (body.source !== 'simulator' || typeof body.device_id !== 'string') {
+            return sendError(res, 400, 'INVALID_SIMULATOR_ALERT', 'source phải là "simulator" và device_id là chuỗi.');
+        }
+        if (!ingest?.submit) return sendError(res, 503, 'ALERT_INGEST_NOT_CONFIGURED', 'Luồng cảnh báo chưa sẵn sàng.');
+        const result = await ingest.submit(body.device_id, body);
+        if (!result.accepted) return sendError(res, 400, 'INVALID_SIMULATOR_ALERT', result.reason);
+        return res.status(202).json({ data: { event_id: result.event_id, status: 'ACCEPTED', source: 'simulator' } });
+    };
+
+    return { storeRun, submitAlert };
 }
 
 module.exports = { createSimulatorController, parseRun, MAX_SAMPLES };

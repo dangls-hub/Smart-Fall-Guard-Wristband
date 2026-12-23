@@ -124,3 +124,26 @@ test('parseRun accepts samples without the optional source, run_id and pitch fie
     assert.deepEqual(run, { run_id: 'r1', device_id: 'd1',
         samples: [{ sample_index: 0, elapsed_ms: 0, ax: 0, ay: 0, az: 1, svm: 1, pitch: null }] });
 });
+
+test('simulator alert endpoint uses the shared ingest pipeline', async t => {
+    const emitted = [];
+    const ingest = { submit: async (deviceId, body) => {
+        emitted.push({ deviceId, body });
+        return { accepted: true, event_id: body.event_id };
+    } };
+    const app = express();
+    app.use(express.json());
+    app.set('fallguard:alertIngest', ingest);
+    app.use('/api', createApiRouter({ db: memoryDb(), logger: { info() {}, warn() {}, error() {} } }));
+    app.use('/api', apiErrorHandler({ error() {} }));
+    const server = http.createServer(app).listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    t.after(() => server.close());
+    const response = await fetch(`http://127.0.0.1:${server.address().port}/api/simulator/alerts`, {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ event_id: 'sim-alert-1', device_id: 'esp32_001', event: 'FALL_CONFIRMED', source: 'simulator', svm_peak: 3.2 }),
+    });
+    assert.equal(response.status, 202);
+    assert.deepEqual((await response.json()).data, { event_id: 'sim-alert-1', status: 'ACCEPTED', source: 'simulator' });
+    assert.equal(emitted.length, 1);
+});
