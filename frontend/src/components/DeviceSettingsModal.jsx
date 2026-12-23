@@ -16,7 +16,7 @@ const resultText = {
   TIMEOUT: 'Hết thời gian chờ vòng tay xác nhận.',
 };
 
-export default function DeviceSettingsModal({ deviceId, online, impactG, onClose }) {
+export default function DeviceSettingsModal({ deviceId, online, impactG, refresh, onClose }) {
   const dialog = useRef(null);
   const activeRequest = useRef(null);
   const [values, setValues] = useState({});
@@ -48,8 +48,10 @@ export default function DeviceSettingsModal({ deviceId, online, impactG, onClose
     try {
       const command = await sendCommand(SERVER_URL, deviceId, 'CONFIG_THRESHOLD', params, request.signal);
       sent = true;
+      refresh();
       setMessage('Đã gửi. Đang chờ vòng tay xác nhận…');
       const result = await waitForCommand(SERVER_URL, deviceId, command, request.signal);
+      refresh();
       setMessage(resultText[result.status]);
       if (result.status === 'ACKED') setValues({});
     } catch (error) {

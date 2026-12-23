@@ -71,7 +71,8 @@ function startServer({ env = process.env, logger = console, shutdownTimeoutMs = 
 
     app.use(cors({ origin: corsOrigin }));
     app.use(express.json());
-    app.use('/api', createApiRouter({ db, commands, logger }));
+    app.set('fallguard:alertIngest', ingest);
+    app.use('/api', createApiRouter({ db, commands, logger, alertIngest: ingest }));
     app.use('/api', apiErrorHandler(logger));
     const mqttService = createMqttService({ env, logger, onMessage(topic, data, packet) {
         heartbeat?.onMessage(topic, data, packet);

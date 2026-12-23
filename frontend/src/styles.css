@@ -40,3 +40,5 @@ button:focus-visible,a:focus-visible { outline:3px solid #54ec9d; outline-offset
 .threshold-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 14px; }
 .threshold-fields input { width: 100%; }
 .settings-modal button:disabled { opacity: .5; cursor: default; }
+.refresh-button { font:inherit; background:#17444f; color:#e5fbff; padding:10px 14px; border:1px solid #3c727e; border-radius:8px; cursor:pointer; }
+.tool-actions label { display:grid; gap:8px; max-width:100%; }.device-details strong { overflow-wrap:anywhere; }.tool-panel td { overflow-wrap:anywhere; max-width:280px; }

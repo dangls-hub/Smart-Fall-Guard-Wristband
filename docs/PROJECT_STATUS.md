@@ -1,5 +1,11 @@
 # Tiến độ Smart Fall-Guard
 
+## Prototype ESP8266 sau tích hợp dashboard
+
+Bo thật đã gửi telemetry và nhận lệnh qua MQTT/TLS. Lượt thử xác nhận một cảnh báo giữ qua reset, gửi bù vào PostgreSQL và nhận ACK `STORED`. Dashboard hiển thị đỉnh gia tốc của mỗi gói và ngưỡng do bo báo. Hộp cài đặt gửi các ngưỡng qua MQTT và hiển thị trạng thái ACK của thiết bị. [Biên bản thử phần cứng](delivery/FINAL_HARDWARE_VALIDATION.md) · [Migration telemetry](DATABASE.md#migration-005--cực-trị-gia-tốc-trên-dashboard)
+
+Đo pin 24 giờ, bộ 50 ca có nhãn và đo độ trễ toàn tuyến vẫn cần dữ liệu thực nghiệm.
+
 ## Cập nhật phần mềm ngày 21/12/2026
 
 Đã tích hợp firmware ESP8266, hàng đợi LittleFS, máy trạng thái và MQTT/TLS. Dashboard đọc cấu hình thiết bị, lịch sử telemetry và cảnh báo từ REST, rồi nối dữ liệu realtime. Demo phần mềm đã chạy qua Mosquitto TLS, PostgreSQL và Edge. [Biên bản kiểm thử và cách chạy lại](SOFTWARE_VALIDATION.md). Các phép đo trên vòng tay và pin được thực hiện sau.
@@ -16,8 +22,8 @@ Mốc rà soát là `main` tại `1156338`. Ưu tiên hiện tại là chạy de
 |---|---|---|
 | **1 · Nền tảng** | Sơ đồ và BOM ESP8266 D1 mini, sketch thử I²C/I/O và Wi-Fi, Compose Mosquitto/PostgreSQL, API nền và dashboard. Bộ kiểm tra sơ đồ Rev B đạt. | Nạp sketch trên bo, xác nhận MPU6050 tại `0x68`, thử còi/LED/nút và lưu log Serial. Chốt nguồn sau khi đo bo thật. |
 | **2 · Phát hiện ngã và realtime** | MQTT TLS, heartbeat, REST đọc thiết bị/sự kiện, ingest alert chống trùng theo `(device_id, event_id)`, `event_ack` sau khi lưu và modal cảnh báo qua Socket.io. | Firmware MPU6050/FSM còn là khung. Ingest MQTT telemetry → PostgreSQL và Socket.io `TELEMETRY_UPDATE` vào `main` qua PR #23. Thẻ thiết bị và nhật ký chưa tải dữ liệu REST khi mở trang. |
-| **3 · Offline, thông báo và điều khiển** | Telegram/email và nút xử lý trên Telegram đã có code, có kiểm thử giả lập. Downlink lưu lệnh, publish MQTT và nhận `command_ack`. Simulator trình duyệt có bộ đệm RAM. | Chưa thử Telegram/SMTP thật. Chưa có firmware xử lý lệnh, LWT hoặc hàng đợi bền vững. Backend chưa xử lý `sync`. Route lưu lượt simulator `POST /api/simulator/runs` vào `main` qua PR #23. |
-| **4 · KPI và bàn giao** | Có log latency phía backend, script tổng hợp, Postman, bảng nhập 50 ca, slide tiến độ và kịch bản demo. | Chưa có log A0/A1 từ vòng tay và mốc C khi modal hiển thị. Chưa thu 50 ca, đo độ trễ toàn tuyến, pin hoặc quay video nghiệm thu. `LATENCY_TEST_RESULTS.xlsx` đang rỗng. |
+| **3 · Offline, thông báo và điều khiển** | Telegram/email và nút xử lý trên Telegram đã có code, có kiểm thử giả lập. Downlink lưu lệnh, publish MQTT và nhận `command_ack`. Dashboard đã nạp REST khi mở/reconnect/mất realtime, hiển thị lịch sử lệnh và giữ trạng thái resolve. | Chưa thử Telegram/SMTP thật. Chưa có firmware xử lý lệnh, hàng đợi bền vững. Backend đã nhận `sync`, chống trùng và đánh dấu `is_synced` (PR #22). `POST /api/simulator/runs` hiện chỉ lưu telemetry; cần endpoint ingest alert nguồn `simulator` để demo modal/Telegram không cần phần cứng. |
+| **4 · KPI và bàn giao** | Có log latency phía backend, script tổng hợp, Postman, bảng nhập 50 ca, mốc C phía dashboard và xuất NDJSON, slide tiến độ và kịch bản demo. Bảng đánh giá lưu nháp/import/export trên dashboard. | Chưa có log A0/A1 từ vòng tay, chưa thu 50 ca, đo độ trễ toàn tuyến, pin hoặc quay video nghiệm thu. Mốc C chỉ ghi cho alert realtime khi modal đã hiển thị; không tự tạo số liệu phần cứng. `LATENCY_TEST_RESULTS.xlsx` vẫn chờ dữ liệu thật. |
 
 ## Nhánh cần đối chiếu
 

@@ -32,3 +32,12 @@ test('a synced or resolved alert remains in history without opening an emergency
   assert.equal(nextEmergency([synced, resolved]), undefined);
   assert.equal(nextEmergency([synced, resolved, active]), active);
 });
+
+test('a live alert keeps its delivery marker when the same event is reloaded from REST', () => {
+  const alert = { id: 15, event_id: 'evt', device_id: 'demo', is_resolved: false };
+  const live = mergeAlerts([], [alert], 'demo', 'live');
+  const reloaded = mergeAlerts(live, [alert], 'demo');
+  assert.equal(reloaded.length, 1);
+  assert.equal(reloaded[0].delivery, 'live');
+  assert.equal(mergeAlerts([], [alert], 'demo')[0].delivery, 'recovered');
+});

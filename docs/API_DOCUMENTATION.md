@@ -7,7 +7,7 @@ Phụ trách: Nguyễn Hữu Chính. Các endpoint dưới đây **đọc/ghi Po
 | Method | URL | Mục đích | Thành công |
 |---|---|---|---|
 | GET | `/api/devices` | Danh sách vòng tay, % pin, ONLINE/OFFLINE | 200 |
-| GET | `/api/devices/:id/telemetry` | 50 mẫu gia tốc gần nhất để vẽ đồ thị ban đầu | 200 |
+| GET | `/api/devices/:id/telemetry` | 50 gói gia tốc gần nhất để vẽ đồ thị ban đầu | 200 |
 | GET | `/api/events` | Nhật ký ngã trong ngày (giờ Việt Nam) | 200 |
 | POST | `/api/events/:id/resolve` | Đánh dấu sự kiện đã được hỗ trợ an toàn | 200 |
 | POST | `/api/devices/:id/command` | Gửi lệnh downlink (SP3-BE-02) qua MQTT | 202 |
@@ -70,7 +70,7 @@ curl.exe -s http://127.0.0.1:5000/api/devices
 
 ## GET /api/devices/:id/telemetry
 
-`:id` gồm chữ, số, `_`, `-`, tối đa 64 ký tự (cùng quy tắc topic MQTT). Trả 50 mẫu mới nhất theo `created_at`, **sắp xếp cũ → mới** để vẽ đồ thị trực tiếp. Số điểm cố định 50; chưa hỗ trợ `limit`.
+`:id` gồm chữ, số, `_`, `-`, tối đa 64 ký tự (cùng quy tắc topic MQTT). Trả 50 gói mới nhất theo `created_at`, **sắp xếp cũ → mới** để vẽ đồ thị trực tiếp. Số điểm cố định 50.
 
 ```powershell
 curl.exe -s http://127.0.0.1:5000/api/devices/esp32_001/telemetry
@@ -80,6 +80,7 @@ curl.exe -s http://127.0.0.1:5000/api/devices/esp32_001/telemetry
 {
   "data": [
     { "id": 111, "ax": 0.01, "ay": -0.02, "az": 0.99, "svm": 0.99, "pitch": 2.5,
+      "svm_min": 0.92, "svm_max": 2.31, "sample_count": 100, "impact_g": 2.0,
       "created_at": "2026-12-18T09:22:23.485Z" }
   ],
   "meta": { "device_id": "esp32_001", "limit": 50 }
@@ -92,9 +93,9 @@ curl.exe -s http://127.0.0.1:5000/api/devices/esp32_001/telemetry
 | `device_id` sai định dạng | 400 | `INVALID_DEVICE_ID` |
 | Thiết bị không tồn tại | 404 | `DEVICE_NOT_FOUND` |
 
-Dữ liệu đến từ topic MQTT `telemetry` (khoảng 2 giây một mẫu), backend ghi vào `telemetry_logs` và đồng thời phát Socket.io `TELEMETRY_UPDATE`; xem [MQTT_TOPICS_SPEC.md](MQTT_TOPICS_SPEC.md#telemetry). Dashboard gọi endpoint này khi mở trang rồi nối điểm realtime.
+Dữ liệu đến từ topic MQTT `telemetry` (khoảng 2 giây một gói). Backend ghi vào `telemetry_logs` và phát Socket.io `TELEMETRY_UPDATE`. `svm` là độ lớn gia tốc của mẫu cuối trong gói, còn `svm_min` và `svm_max` là cực trị trong `sample_count` mẫu. `impact_g` là ngưỡng va chạm bo đang dùng. Các gói cũ có thể trả `null` ở bốn trường bổ sung. Volume cũ cần áp dụng migration 005 trước khi cập nhật backend. [Hợp đồng MQTT](MQTT_TOPICS_SPEC.md#telemetry) · [Migration 005](DATABASE.md#migration-005--cực-trị-gia-tốc-trên-dashboard)
 
-**Giới hạn:** chỉ mục `(device_id, created_at)` nằm trong migration của Nam chưa merge; chưa có chính sách xóa telemetry cũ.
+Chỉ mục `(device_id, created_at)` có trong migration 002. Chưa có chính sách xóa telemetry cũ.
 
 ## GET /api/events
 
