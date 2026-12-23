@@ -31,3 +31,5 @@ button:focus-visible,a:focus-visible { outline:3px solid #54ec9d; outline-offset
 
 .dashboard,.panel,.content-grid { min-width:0; }.dashboard { flex:1; }.sidebar { flex-shrink:0; }.table-scroll { max-width:100%; }
 @media(max-width:900px) { .brand > div:last-child { display:none; }.brand-mark { flex-shrink:0; } }
+.refresh-button { font:inherit; background:#17444f; color:#e5fbff; padding:10px 14px; border:1px solid #3c727e; border-radius:8px; cursor:pointer; }
+.tool-actions label { display:grid; gap:8px; max-width:100%; }.device-details strong { overflow-wrap:anywhere; }.tool-panel td { overflow-wrap:anywhere; max-width:280px; }

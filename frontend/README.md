@@ -10,9 +10,9 @@ Chạy Node 22, sao chép frontend/.env.example thành frontend/.env.local, ch�
 
 ## Hợp đồng Socket.io và REST API
 
-Backend `main` đã triển khai `device:join` và `EMERGENCY_FALL_DETECTED`. `TELEMETRY_UPDATE` đang ở nhánh `feat/sp3-be-telemetry-simulator`.
+Backend `main` đã triển khai `device:join`, `EMERGENCY_FALL_DETECTED` và `TELEMETRY_UPDATE`. Dashboard gọi REST để nạp lại thiết bị, telemetry, lịch sử cảnh báo và trạng thái lệnh sau khi mở trang, reconnect hoặc mất gói realtime.
 
-- Client emit device:join với chuỗi deviceId sau mỗi connect/reconnect. Backend phải xác thực/phân quyền trước khi cho vào phòng.
+- Client emit `device:join` với chuỗi `deviceId` sau mỗi connect/reconnect. Backend phải xác thực/phân quyền trước khi cho vào phòng; client chỉ đánh dấu realtime là sẵn sàng sau ACK `{ ok: true }`.
 - TELEMETRY_UPDATE: { device_id, ax, ay, az, svm }, các giá trị gia tốc là số hữu hạn, đơn vị g. Trục thời gian dùng lúc trình duyệt nhận mẫu.
 - `EMERGENCY_FALL_DETECTED` mang `id` là khóa số của PostgreSQL và `event_id` dùng để bỏ qua cảnh báo lặp trong phiên. Route resolve yêu cầu `id` dạng số.
 - `POST /api/events/:id/resolve` đã có trên `main` và ghi nhận xử lý vào PostgreSQL. Frontend giữ modal nếu request thất bại. Nhật ký trên UI hiện lấy từ phiên Socket.io và cần nối `GET /api/events` để xem lịch sử sau khi tải lại trang.
@@ -30,7 +30,14 @@ Kiểm tra triển khai: npm run build đã thành công với Vite 5.4.21; git 
 
 Simulator chạy độc lập trên trình duyệt, sinh 30 mẫu mỗi lượt cách nhau 200 ms. Bốn kịch bản chuyển động và checkbox mất mạng là năm kịch bản theo kế hoạch. Khi offline, tối đa 10 lượt được giữ trong RAM; khi đầy loại lượt cũ nhất. Mô phỏng không thực thi FSM hoặc chứng minh phát hiện ngã. Dữ liệu mang source=simulator và run_id; không được nhập chung với KPI phần cứng.
 
-`POST /api/simulator/runs` nhận `{ run_id, source: 'simulator', samples: [...] }` và trả `{ run_id, status: 'STORED' }` đúng ID trước khi frontend bỏ lượt đệm. Endpoint và bảng `simulator_runs` đang ở nhánh `feat/sp3-be-telemetry-simulator`; trên `main`, upload lỗi và UI giữ dữ liệu trong RAM. Bản triển khai ở nhánh riêng chống trùng theo `run_id`.
+`POST /api/simulator/runs` nhận `{ run_id, source: 'simulator', samples: [...] }` và trả `{ run_id, status: 'STORED' }` đúng ID trước khi frontend bỏ lượt đệm. Đây là lưu mẫu telemetry; endpoint này chưa tạo fall alert. Muốn demo modal/Telegram không cần phần cứng, cần ingest alert mô phỏng qua đúng pipeline backend (nguồn `simulator`).
+
+Dashboard hiện có:
+
+- nạp lại REST định kỳ 5 giây khi tab hiển thị, giữ lịch sử đã resolve và không để dữ liệu cũ ghi đè telemetry realtime;
+- theo dõi trạng thái lệnh `PENDING/SENT/ACKED/REJECTED/TIMEOUT/FAILED` và tự làm mới sau khi gửi;
+- ghi mốc C sau khi modal realtime thật sự hiển thị, xuất NDJSON latency; alert lấy lại từ REST không được tính là C;
+- lưu bản nháp bảng 50 ca trong `localStorage`, nhập/xuất JSON; số liệu chỉ tính ca phần cứng có raw log.
 
 POST /api/devices/:id/command nhận { action: 'FIND_DEVICE', params: {} } hoặc { action: 'CONFIG_THRESHOLD', params: { impact_g: 2.8 } }. Frontend đọc response HTTP 202 dạng { data: { command_id: '...', status: '...' } }. Khoảng nhập impact_g 1,5–7,5 g khớp giới hạn backend; backend/firmware phải thống nhất và kiểm tra lại. Nhận command_id không có nghĩa thiết bị áp dụng. Hiệu ứng còi/rung thật cần ACK và phần cứng; chưa triển khai.
 

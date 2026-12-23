@@ -15,3 +15,16 @@ export function metrics(rows) {
   const ratio = (a, b) => b ? a / b : null;
   return { ...counts, total: TP + FN + FP + TN, recall: ratio(TP, TP + FN), specificity: ratio(TN, TN + FP), falsePositiveRate: ratio(FP, FP + TN), accuracy: ratio(TP + TN, TP + FN + FP + TN) };
 }
+export function parseEvaluation(value) {
+  if (!value || !Array.isArray(value.rows) || value.rows.length !== 50) throw new Error('Cần đúng 50 ca.');
+  const ids = new Set();
+  for (const row of value.rows) {
+    if (!Number.isInteger(row.id) || row.id < 1 || row.id > 50 || ids.has(row.id)) throw new Error('ID ca không hợp lệ hoặc bị trùng.');
+    ids.add(row.id);
+    if (typeof row.scenario !== 'string' || row.scenario.length > 200 || typeof row.raw_log !== 'string' || row.raw_log.length > 2000) throw new Error('Kịch bản hoặc raw log không hợp lệ.');
+    for (const [key, allowed] of Object.entries({ truth: ['fall', 'adl'], split: ['evaluation', 'calibration'], source: ['hardware', 'simulator'], detected: ['', 'yes', 'no'], cancelled: ['', 'yes', 'no'], remote: ['', 'yes', 'no'] })) {
+      if (!allowed.includes(row[key])) throw new Error(`Trường ${key} không hợp lệ.`);
+    }
+  }
+  return value.rows.map(row => Object.fromEntries(['id', 'scenario', 'truth', 'split', 'source', 'detected', 'cancelled', 'remote', 'raw_log'].map(key => [key, row[key]])));
+}

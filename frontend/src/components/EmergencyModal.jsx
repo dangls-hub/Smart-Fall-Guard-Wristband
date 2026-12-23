@@ -1,5 +1,6 @@
-﻿import { useEffect, useRef, useState } from 'react';
-import { SERVER_URL } from '../hooks/useSocket.js';
+﻿import { apiData } from '../lib/dashboard.js';
+import { markDisplayed } from '../lib/latency.js';
+import { useEffect, useRef, useState } from 'react';
 export default function EmergencyModal({ alert, onResolved }) {
   const dialog = useRef(null);
   const audio = useRef(null);
@@ -28,16 +29,19 @@ export default function EmergencyModal({ alert, onResolved }) {
     const previous = document.activeElement;
     const modal = dialog.current;
     modal.showModal();
+    let firstFrame, secondFrame;
+    const measure = () => { if (!document.hidden && modal.open) firstFrame = requestAnimationFrame(() => { secondFrame = requestAnimationFrame(() => { if (!document.hidden && modal.open) markDisplayed(alert); }); }); };
+    measure(); document.addEventListener('visibilitychange', measure);
     void enableSound();
-    return () => { modal.close(); void audio.current?.close(); audio.current = null; previous?.focus(); };
+    return () => { cancelAnimationFrame(firstFrame); cancelAnimationFrame(secondFrame); document.removeEventListener('visibilitychange', measure); modal.close(); void audio.current?.close(); audio.current = null; previous?.focus(); };
   }, []);
   async function resolve() {
     setBusy(true);
     setMessage('');
     try {
-      const response = await fetch(`${SERVER_URL}/api/events/${encodeURIComponent(alert.id ?? alert.event_id)}/resolve`, { method: 'POST', signal: AbortSignal.timeout(10000) });
-      if (!response.ok) throw new Error();
-      onResolved(alert.event_id);
+      const result = await apiData('/api/events/' + encodeURIComponent(alert.id) + '/resolve', { method: 'POST' });
+      if (result?.id !== alert.id || result.is_resolved !== true) throw new Error('Invalid resolve response');
+      onResolved(result);
     } catch { setMessage('Chưa xác nhận được với máy chủ. Cảnh báo vẫn đang mở; vui lòng thử lại.'); }
     finally { setBusy(false); }
   }
@@ -45,7 +49,7 @@ export default function EmergencyModal({ alert, onResolved }) {
   const time = new Date(alert.occurred_at || alert.received_at);
   return <dialog ref={dialog} className="emergency-modal" aria-labelledby="emergency-title" aria-describedby="emergency-description" onCancel={event => event.preventDefault()}>
     <div className="emergency-content"><p className="section-kicker">CẢNH BÁO KHẨN CẤP</p><h2 id="emergency-title">Phát hiện té ngã</h2>
-      <p id="emergency-description">Kiểm tra tình trạng người đeo và liên hệ người hỗ trợ.</p>
+      <p id="emergency-description">Kiểm tra tình trạng người đeo và liên hệ người hỗ trợ.</p><p>{alert.source === 'simulator' ? 'DỮ LIỆU MÔ PHỎNG' : 'CẢNH BÁO THIẾT BỊ'}{alert.is_synced ? ' · SỰ KIỆN GỬI BÙ' : ''}{alert.delivery === 'recovered' ? ' · Khôi phục từ lịch sử' : ''}</p>
       <dl><dt>Thiết bị</dt><dd>{alert.device_id}</dd><dt>Gia tốc đỉnh</dt><dd>{Number.isFinite(alert.svm_peak) ? `${alert.svm_peak.toFixed(2)} g` : 'Chưa có dữ liệu'}</dd><dt>Thời gian</dt><dd>{Number.isNaN(time.getTime()) ? 'Chưa xác định' : time.toLocaleString('vi-VN')}</dd></dl>
       <div className="emergency-actions"><button onClick={resolve} disabled={busy}>{busy ? 'Đang xác nhận…' : 'Xác nhận đã hỗ trợ'}</button>{phone ? <a href={`tel:${phone}`}>Gọi người hỗ trợ</a> : <span>Chưa cấu hình số người hỗ trợ.</span>}</div>
       <button className="text-button" onClick={async () => { if (sound) { await audio.current?.suspend(); setSound(false); } else await enableSound(); }}>{sound ? 'Tắt âm báo' : 'Bật âm báo'}</button>
@@ -53,3 +57,4 @@ export default function EmergencyModal({ alert, onResolved }) {
     </div>
   </dialog>;
 }
+
