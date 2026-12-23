@@ -25,10 +25,12 @@ export default function App() {
       <section className="stats-grid" aria-label="Thông tin nhanh">
         <div className="stat-card"><span>THIẾT BỊ THEO DÕI</span><strong>01</strong><small>{deviceId}</small></div>
         <div className="stat-card"><span>CẢNH BÁO GẦN ĐÂY</span><strong>{alerts.length}</strong><small>{alerts.filter(alert => !alert.is_resolved).length} chưa xử lý</small></div>
-        <div className="stat-card"><span>MẪU GIA TỐC</span><strong>{points.length}<em> / 20</em></strong><small>{points.length ? 'Cửa sổ dữ liệu gần nhất' : 'Chờ dữ liệu cảm biến'}</small></div>
+        <div className="stat-card"><span>ĐIỂM GIA TỐC</span><strong>{points.length}<em> / 20</em></strong><small>{points.length ? 'Cửa sổ dữ liệu gần nhất' : 'Chờ dữ liệu cảm biến'}</small></div>
       </section>
-      <section className="content-grid"><DeviceCard deviceId={deviceId} device={device} /><TelemetryChartCard points={points} /></section>
-      <AlertHistoryTable alerts={alerts} onResolved={markResolved} /><DeviceControls deviceId={deviceId} /><VirtualSimulator deviceId={deviceId} /><EvaluationPanel />
+      <section className="content-grid"><DeviceCard deviceId={deviceId} device={device} /><TelemetryChartCard points={points} alerts={alerts} /></section>
+      <AlertHistoryTable alerts={alerts} onResolved={markResolved} />
+      <DeviceControls deviceId={deviceId} online={device?.status === 'ONLINE'} impactG={points.at(-1)?.impact_g} />
+      <VirtualSimulator deviceId={deviceId} /><EvaluationPanel />
     </main>
     {active && <EmergencyModal key={active.key} alert={active} onResolved={markResolved} />}
   </div>;

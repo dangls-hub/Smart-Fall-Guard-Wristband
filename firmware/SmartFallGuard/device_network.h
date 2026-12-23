@@ -41,6 +41,7 @@ public:
 
     DeviceNetwork(OfflineQueue& queue, FallDetector& detector, Cancel cancel, Find find);
     void begin();
+    void recordSample(float svm);
     void poll(uint32_t now, bool mayReconnect, const MotionData* motion);
     bool storeEvent(const char* eventId, const FallEvent& event, uint32_t now);
     void logLatency(const char* point, const char* eventId, uint32_t markerMs, uint32_t now) const;
@@ -78,6 +79,9 @@ private:
     uint32_t retryConnectAt_ = 0;
     uint32_t lastHeartbeat_ = 0;
     uint32_t lastTelemetry_ = 0;
+    uint32_t telemetrySamples_ = 0;
+    float telemetryMinG_ = 0;
+    float telemetryMaxG_ = 0;
     uint32_t lastEventAttempt_ = 0;
     bool attemptedEvent_ = false;
     Receipt receipts_[16];

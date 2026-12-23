@@ -20,6 +20,10 @@ CREATE TABLE IF NOT EXISTS telemetry_logs (
     az FLOAT,
     svm FLOAT,
     pitch FLOAT,
+    svm_min FLOAT,
+    svm_max FLOAT,
+    sample_count INTEGER,
+    impact_g FLOAT,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 

@@ -31,3 +31,12 @@ button:focus-visible,a:focus-visible { outline:3px solid #54ec9d; outline-offset
 
 .dashboard,.panel,.content-grid { min-width:0; }.dashboard { flex:1; }.sidebar { flex-shrink:0; }.table-scroll { max-width:100%; }
 @media(max-width:900px) { .brand > div:last-child { display:none; }.brand-mark { flex-shrink:0; } }
+
+.telemetry-note { margin: 12px 0; color: #9bb7bf; font-size: 12px; }
+.telemetry-summary { display: flex; flex-wrap: wrap; gap: 12px 22px; margin: 0 0 12px; }
+.telemetry-summary dt { color: #a3bac1; font-size: 11px; }
+.telemetry-summary dd { margin: 3px 0 0; color: #edf6f8; font: 600 15px 'Space Grotesk', sans-serif; }
+.legend .threshold-key { height: 0; border-top: 2px dashed #dce7eb; }
+.threshold-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 14px; }
+.threshold-fields input { width: 100%; }
+.settings-modal button:disabled { opacity: .5; cursor: default; }

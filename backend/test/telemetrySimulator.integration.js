@@ -13,7 +13,7 @@ const { createDatabase } = require('../../database/db_helper');
 const { createTelemetryIngest } = require('../services/telemetryIngest');
 const { createApiRouter, apiErrorHandler } = require('../routes/api');
 
-const MIGRATIONS = ['001_fall_events_ingest.sql', '003_command_logs.sql', '004_simulator_runs.sql']
+const MIGRATIONS = ['001_fall_events_ingest.sql', '003_command_logs.sql', '004_simulator_runs.sql', '005_telemetry_extrema.sql']
     .map(name => path.resolve(__dirname, '../../database/migrations', name));
 const quiet = { info() {}, warn() {}, error() {} };
 
@@ -48,7 +48,8 @@ test('telemetry and simulator runs are stored in PostgreSQL', { timeout: 60000 }
         const at = new Date('2026-12-19T10:00:00.000Z');
         const ingest = createTelemetryIngest({ db, logger: quiet, now: () => at, emitTelemetry: s => emitted.push(s) });
         const topic = `fallguard/v1/devices/${device}/telemetry`;
-        ingest.onMessage(topic, { device_id: device, ax: 0.1, ay: 0, az: 0.99, svm: 1, pitch: 5.7 }, {});
+        ingest.onMessage(topic, { device_id: device, ax: 0.1, ay: 0, az: 0.99, svm: 1, pitch: 5.7,
+            svm_min: 0.32, svm_max: 3.51, sample_count: 100, impact_g: 2.8 }, {});
         ingest.onMessage(topic, { device_id: device, ax: 0.2, ay: 0.1, az: 0.9, svm: 0.93 }, {});
         await ingest.stop();
         assert.equal(emitted.length, 2);
@@ -67,6 +68,8 @@ test('telemetry and simulator runs are stored in PostgreSQL', { timeout: 60000 }
         assert.equal(response.status, 200);
         const body = await response.json();
         assert.deepEqual(body.data.map(r => r.svm), [1, 0.93]);
+        assert.deepEqual(body.data.map(({ svm_min, svm_max, sample_count, impact_g }) =>
+            [svm_min, svm_max, sample_count, impact_g]), [[0.32, 3.51, 100, 2.8], [null, null, null, null]]);
     });
 
     await t.test('simulator runs are stored once in simulator_runs, never in hardware tables', async () => {

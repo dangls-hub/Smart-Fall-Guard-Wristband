@@ -19,11 +19,13 @@ Prefix: fallguard/v1/devices/{device_id}. Username mỗi thiết bị bằng dev
 Một mẫu giám sát khoảng 2 giây một lần, QoS 0, không retain:
 
 ```json
-{ "device_id": "esp32_001", "ax": 0.1, "ay": -0.02, "az": 0.99, "svm": 1.0, "pitch": 5.7 }
+{ "device_id": "esp32_001", "ax": 0.1, "ay": -0.02, "az": 0.99, "svm": 1.0, "pitch": 5.7,
+  "svm_min": 0.29, "svm_max": 3.53, "sample_count": 100, "impact_g": 2.8 }
 ```
 
 - `device_id` phải trùng ID trong topic.
 - `ax`/`ay`/`az` là số hữu hạn từ −64 đến 64 (g); `svm` từ 0 đến 64 (g); `pitch` từ −180 đến 180 (độ), tùy chọn hoặc `null`.
+- `svm` là mẫu cuối. Firmware mới gửi thêm `svm_min`, `svm_max`, `sample_count` và `impact_g` cùng nhau. Hai cực trị tính trên các mẫu thực đọc kể từ gói trước trong cùng phiên MQTT, `sample_count` là số mẫu đã đọc và `impact_g` là ngưỡng cấu hình khi gửi. Firmware cũ có thể bỏ cả bốn trường.
 - Khóa khác bị bỏ qua; payload sai hoặc bản tin retained bị loại và ghi log, không lưu và không phát.
 - Backend phát ngay Socket.io `TELEMETRY_UPDATE` kèm `received_at` (giờ backend), rồi lưu `telemetry_logs` với `created_at` = giờ nhận. Mất một mẫu không được gửi lại.
 - Không gửi telemetry 50 Hz: đó là tốc độ lấy mẫu nội bộ của FSM.

@@ -94,4 +94,12 @@ Get-Content database/migrations/004_simulator_runs.sql | docker compose exec -T 
 
 Backend chưa migrate sẽ trả 500 `INTERNAL_ERROR` cho `POST /api/simulator/runs`; các API khác không bị ảnh hưởng.
 
-Telemetry MQTT giờ được ghi vào `telemetry_logs` có sẵn (không cần migration). Mỗi mẫu khoảng 2 giây một lần, tức khoảng 43.200 dòng/ngày cho mỗi thiết bị. Chỉ mục `(device_id, created_at)` cho bảng này nằm trong migration của Nam (`feat/sp3-nam-event-storage`); chưa có chính sách xóa dữ liệu cũ.
+## Migration 005 — cực trị gia tốc trên dashboard
+
+Các cột `svm_min`, `svm_max`, `sample_count` và `impact_g` lưu cực trị, số mẫu và ngưỡng va chạm của mỗi gói telemetry. Chạy migration trước khi cập nhật backend trên volume cũ. Bản ghi trước đó giữ giá trị `NULL` cho các cột mới.
+
+```powershell
+Get-Content database/migrations/005_telemetry_extrema.sql | docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U fallguard -d fallguard_db
+```
+
+Mỗi gói khoảng 2 giây một lần, tương đương tối đa khoảng 43.200 dòng/ngày cho mỗi thiết bị kết nối liên tục. Chỉ mục `(device_id, created_at)` nằm trong migration 002.

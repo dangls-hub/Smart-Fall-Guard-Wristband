@@ -1,0 +1,5 @@
+ALTER TABLE telemetry_logs
+    ADD COLUMN IF NOT EXISTS svm_min FLOAT,
+    ADD COLUMN IF NOT EXISTS svm_max FLOAT,
+    ADD COLUMN IF NOT EXISTS sample_count INTEGER,
+    ADD COLUMN IF NOT EXISTS impact_g FLOAT;

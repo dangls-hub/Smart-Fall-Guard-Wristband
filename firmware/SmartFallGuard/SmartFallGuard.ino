@@ -277,6 +277,7 @@ void readMotion(uint32_t now) {
         maxSvmG = validSamples ? max(maxSvmG, latest.svm) : latest.svm;
 #endif
         detector.sample(lastSampleMs, latest);
+        network.recordSample(latest.svm);
 #ifdef FALLGUARD_SERIAL_TEST
         if (detector.state() != previousState) {
             static const char* const names[] = {"Idle", "FreeFall", "Impact", "Inactivity", "LocalAlarm"};

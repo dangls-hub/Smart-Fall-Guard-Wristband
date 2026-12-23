@@ -2,7 +2,7 @@
 import DeviceSettingsModal from './DeviceSettingsModal.jsx';
 import { sendCommand } from '../lib/simulator.js';
 import { SERVER_URL } from '../hooks/useSocket.js';
-export default function DeviceControls({ deviceId }) {
+export default function DeviceControls({ deviceId, online, impactG }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState('');
@@ -12,5 +12,5 @@ export default function DeviceControls({ deviceId }) {
     catch (error) { setStatus(`Chưa gửi được lệnh: ${error.message}`); }
     finally { setBusy(false); }
   }
-  return <section className="panel tool-panel"><h2>Điều khiển vòng tay</h2><div className="tool-actions"><button disabled={busy} onClick={find}>{busy ? 'Đang gửi…' : 'Tìm vòng tay'}</button><button onClick={() => setOpen(true)}>Cài đặt ngưỡng</button></div><p role="status">{status}</p>{open && <DeviceSettingsModal deviceId={deviceId} onClose={() => setOpen(false)} />}</section>;
+  return <section className="panel tool-panel"><h2>Điều khiển vòng tay</h2><div className="tool-actions"><button disabled={busy} onClick={find}>{busy ? 'Đang gửi…' : 'Tìm vòng tay'}</button><button onClick={() => setOpen(true)}>Cài đặt ngưỡng</button></div><p role="status">{status}</p>{open && <DeviceSettingsModal deviceId={deviceId} online={online} impactG={impactG} onClose={() => setOpen(false)} />}</section>;
 }

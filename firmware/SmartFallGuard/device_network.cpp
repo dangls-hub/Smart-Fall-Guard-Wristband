@@ -164,8 +164,18 @@ void DeviceNetwork::onSubscribe(uint16_t packetId, const espMqttClientTypes::Sub
     }
     subscribed_ = true;
     lastHeartbeat_ = millis() - 5000;
-    lastTelemetry_ = millis() - 2000;
+    lastTelemetry_ = millis();
+    telemetrySamples_ = 0;
     Serial.println(F("[MQTT] Ready"));
+}
+
+void DeviceNetwork::recordSample(float svm) {
+    if (!subscribed_) {
+        return;
+    }
+    telemetryMinG_ = telemetrySamples_ ? min(telemetryMinG_, svm) : svm;
+    telemetryMaxG_ = telemetrySamples_ ? max(telemetryMaxG_, svm) : svm;
+    ++telemetrySamples_;
 }
 
 void DeviceNetwork::poll(uint32_t now, bool mayReconnect, const MotionData* motion) {
@@ -217,7 +227,7 @@ void DeviceNetwork::poll(uint32_t now, bool mayReconnect, const MotionData* moti
         lastHeartbeat_ = now;
         mqtt_.publish(topics_[Status], 1, true, online_);
     }
-    if (motion && elapsed(now, lastTelemetry_, 2000)) {
+    if (motion && telemetrySamples_ && elapsed(now, lastTelemetry_, 2000)) {
         lastTelemetry_ = now;
         sendTelemetry(*motion);
     }
@@ -232,10 +242,16 @@ void DeviceNetwork::sendTelemetry(const MotionData& motion) {
     data["az"] = motion.az;
     data["svm"] = motion.svm;
     data["pitch"] = motion.accelPitchDegrees;
-    char payload[220];
+    data["svm_min"] = telemetryMinG_;
+    data["svm_max"] = telemetryMaxG_;
+    data["sample_count"] = telemetrySamples_;
+    data["impact_g"] = detector_.thresholds().impactG;
+    char payload[320];
     if (measureJson(data) < sizeof(payload)) {
         serializeJson(data, payload);
-        mqtt_.publish(topics_[Telemetry], 0, false, payload);
+        if (mqtt_.publish(topics_[Telemetry], 0, false, payload)) {
+            telemetrySamples_ = 0;
+        }
     }
 }
 
