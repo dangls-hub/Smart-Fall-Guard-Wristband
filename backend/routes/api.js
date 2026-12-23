@@ -7,7 +7,7 @@ const { createEventController } = require('../controllers/eventController');
 const { createSimulatorController } = require('../controllers/simulatorController');
 const { sendError } = require('../controllers/httpErrors');
 
-function createApiRouter({ db, commands, logger = console } = {}) {
+function createApiRouter({ db, commands, logger = console, alertIngest } = {}) {
     const router = express.Router();
     const devices = createDeviceController({ db, commands, logger });
     const events = createEventController({ db, logger });
@@ -20,6 +20,7 @@ function createApiRouter({ db, commands, logger = console } = {}) {
     router.get('/events', events.listEvents);
     router.post('/events/:id/resolve', events.resolveEvent);
     router.post('/simulator/runs', simulator.storeRun);
+    router.post('/simulator/alerts', simulator.submitAlert);
     return router;
 }
 

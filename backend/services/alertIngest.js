@@ -75,7 +75,7 @@ function createAlertIngest({ db, publish, emitFall, logger = console, now = () =
         } catch {
             // No ACK: the device keeps the event queued and retries with the same event_id.
             logger.error(`[Alert] Cannot store ${alert.device_id}/${alert.event_id}; waiting for device retry`);
-            return;
+            return { accepted: false, reason: 'alert could not be stored' };
         }
         const isNew = rows.length === 1;
         latency.mark('D', { event_id: alert.event_id, device_id: alert.device_id, source: alert.source,
@@ -86,12 +86,13 @@ function createAlertIngest({ db, publish, emitFall, logger = console, now = () =
             .catch(() => logger.warn(`[Alert] event_ack not delivered for ${alert.device_id}/${alert.event_id}; device will retry`));
         if (!isNew) {
             logger.info(`[Alert] Duplicate ${alert.device_id}/${alert.event_id}; re-acknowledged, no new alert`);
-            return;
+            return { accepted: true, event_id: alert.event_id, duplicate: true };
         }
         emitFall(rows[0]);
         latency.mark('B_emit', { event_id: alert.event_id, device_id: alert.device_id, source: alert.source });
         const elapsed = performance.now() - startedAt;
         logger.info(`[Alert] Stored and emitted ${alert.device_id}/${alert.event_id} in ${elapsed.toFixed(1)} ms`);
+        return { accepted: true, event_id: alert.event_id, duplicate: false };
     }
 
     function onMessage(topic, data, packet) {
@@ -104,20 +105,29 @@ function createAlertIngest({ db, publish, emitFall, logger = console, now = () =
             logger.warn(`[Alert] Retained alert on ${topic} ignored`);
             return;
         }
+        submit(deviceId, data, { isSynced: kind === 'sync', packet });
+    }
+
+    // Same ingest pipeline for the authenticated simulator HTTP route. It deliberately
+    // reuses parse/store/emit/notify behavior instead of creating a dashboard-only alert.
+    function submit(deviceId, data, { isSynced = false, packet = {} } = {}) {
+        if (stopped) return Promise.reject(new Error('alert ingest is stopped'));
         const startedAt = performance.now();
         const receivedAt = now();
         const { alert, reason } = parseAlert(deviceId, data);
         if (!alert) {
             logger.warn(`[Alert] Rejected alert from ${deviceId}: ${reason}`);
-            return;
+            return Promise.resolve({ accepted: false, reason });
         }
         latency.mark('B', { event_id: alert.event_id, device_id: alert.device_id, source: alert.source }, receivedAt);
         if (pending.size >= MAX_PENDING) {
             logger.warn(`[Alert] Too many alerts in progress; ${deviceId}/${alert.event_id} left for device retry`);
-            return;
+            return Promise.resolve({ accepted: false, reason: 'too many alerts in progress' });
         }
-        const job = ingest(alert, receivedAt, startedAt, kind === 'sync').finally(() => pending.delete(job));
+        const job = ingest(alert, receivedAt, startedAt, isSynced)
+            .finally(() => pending.delete(job));
         pending.add(job);
+        return job;
     }
 
     // Stops accepting messages and waits for in-flight writes before the pool closes.
@@ -126,7 +136,7 @@ function createAlertIngest({ db, publish, emitFall, logger = console, now = () =
         return Promise.all(pending);
     }
 
-    return { onMessage, stop };
+    return { onMessage, submit, stop };
 }
 
 module.exports = { createAlertIngest, parseAlert, ALERT_TOPIC };
