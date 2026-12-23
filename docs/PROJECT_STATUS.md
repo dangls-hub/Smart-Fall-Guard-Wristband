@@ -1,4 +1,16 @@
-# Tiến độ Smart Fall-Guard · 19/12/2026
+# Tiến độ Smart Fall-Guard
+
+## Prototype ESP8266 sau tích hợp dashboard
+
+Bo thật đã gửi telemetry và nhận lệnh qua MQTT/TLS. Lượt thử xác nhận một cảnh báo giữ qua reset, gửi bù vào PostgreSQL và nhận ACK `STORED`. Dashboard hiển thị đỉnh gia tốc của mỗi gói và ngưỡng do bo báo. Hộp cài đặt gửi các ngưỡng qua MQTT và hiển thị trạng thái ACK của thiết bị. [Biên bản thử phần cứng](delivery/FINAL_HARDWARE_VALIDATION.md) · [Migration telemetry](DATABASE.md#migration-005--cực-trị-gia-tốc-trên-dashboard)
+
+Đo pin 24 giờ, bộ 50 ca có nhãn và đo độ trễ toàn tuyến vẫn cần dữ liệu thực nghiệm.
+
+## Cập nhật phần mềm ngày 21/12/2026
+
+Đã tích hợp firmware ESP8266, hàng đợi LittleFS, máy trạng thái và MQTT/TLS. Dashboard đọc cấu hình thiết bị, lịch sử telemetry và cảnh báo từ REST, rồi nối dữ liệu realtime. Demo phần mềm đã chạy qua Mosquitto TLS, PostgreSQL và Edge. [Biên bản kiểm thử và cách chạy lại](SOFTWARE_VALIDATION.md). Các phép đo trên vòng tay và pin được thực hiện sau.
+
+## Mốc rà soát ngày 19/12/2026
 
 Mốc rà soát là `main` tại `1156338`. Ưu tiên hiện tại là chạy demo với thiết bị mô phỏng và triển khai firmware ESP8266 song song. Nghiệm thu sản phẩm cần chạy trên bo thật, có log và số đo.
 

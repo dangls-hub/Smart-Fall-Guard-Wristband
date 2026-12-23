@@ -33,8 +33,8 @@ Danh sách phục vụ prototype Wemos D1 mini ESP8266. Dùng [sơ đồ và b�
 
 | Linh kiện | Số lượng | Tiêu chí & Lưu ý kỹ thuật |
 |---|---:|---|
-| Pin Li-Po 1S 3,7 V – 300 mAh (có mạch bảo vệ BMS) | 1–2 | Dòng sạc an toàn ≤ 0,5C–1C (150 mA – 300 mA); kiểm tra đúng cực `+/-` trước khi hàn |
-| Module sạc TP4056 (loại có IC bảo vệ DW01A + 8205A) | 1–2 | **Bắt buộc thay điện trở `Rprog` (chân 2 TP4056)** từ `1,2 kΩ` (1000 mA) sang **`4,7 kΩ`** (~250 mA) hoặc **`5,1 kΩ`** (~230 mA) để tránh làm phồng/hỏng pin 300 mAh |
+| Pin Li-Po 1S 3,7 V – 300 mAh (có mạch bảo vệ BMS) | 1–2 | Lấy giới hạn dòng sạc từ tài liệu của đúng viên pin và đối chiếu cực pin trước khi lắp |
+| Module sạc TP4056 (loại có IC bảo vệ DW01A + 8205A) | 1–2 | Chọn Rprog theo tài liệu của đúng module và giới hạn của viên pin. Xác minh dòng sạc trước khi lắp vào prototype. Dùng cặp B+/B− cho pin và cặp OUT+/OUT− cho tải |
 | Module ổn áp 3,3 V (Buck-Boost TPS63070) *(Tùy chọn tối ưu)* | 1 | Duy trì áp 3,3 V ổn định khi pin giảm từ 4,2 V xuống 3,0 V và chịu được xung dòng ~300 mA khi ESP8266 phát Wi-Fi |
 | Công tắc gạt (Toggle switch) + đầu nối pin | 1 bộ | Ngắt hoàn toàn nguồn pin khi cắm cáp USB vào Wemos D1 Mini để nạp code/debug |
 | Điện trở đo áp pin (`100 kΩ`) | 1 | JSON dùng R6 từ B+ đến A0, giả định bo có cầu chia áp 220 kΩ/100 kΩ. Phải kiểm tra đúng bo và giới hạn A0 trước khi nối; bo LOLIN tham chiếu công bố tối đa 3,2 V tại A0 |
@@ -48,7 +48,7 @@ Danh sách phục vụ prototype Wemos D1 mini ESP8266. Dùng [sơ đồ và b�
 2. **Hạn chế của TP4056 (Không có Power Path):**
    - Mạch TP4056 không có tính năng chia tải (power path). Khi sạc pin, **gạt công tắc sang OFF** để ngắt tải ESP8266; nếu vừa sạc vừa bật Wi-Fi, dòng tiêu thụ của ESP8266 sẽ làm IC TP4056 hiểu nhầm dòng sạc và không tự ngắt khi pin đầy 4,2 V.
 3. **Cách ly khi nạp code qua USB:**
-   - **Tuyệt đối tắt công tắc pin** trước khi cắm cáp USB trực tiếp vào cổng của Wemos D1 Mini để tránh xung đột nguồn giữa cổng USB máy tính và ngõ ra `OUT+` của TP4056.
+   - **Tắt SW2, mở JP1 và ngắt pin** trước khi cắm cáp USB trực tiếp vào cổng của Wemos D1 Mini để tránh xung đột nguồn giữa cổng USB máy tính và ngõ ra `OUT+` của TP4056.
 4. **Dự toán thời lượng pin 300 mAh:**
    - Ước tính **3–3,5 giờ** dựa trên giả định Wi-Fi hoạt động liên tục (~75–85 mA trung bình, xung đỉnh ~300 mA); chưa có số đo trên bo. Phải đo dòng và thời lượng thực tế trước khi kết luận. Nếu thử `WiFi.setSleepMode(WIFI_MODEM_SLEEP)`, cần đo lại chu kỳ lấy mẫu và độ trễ; không suy ra thiết bị đã đạt mục tiêu 24 giờ.
 

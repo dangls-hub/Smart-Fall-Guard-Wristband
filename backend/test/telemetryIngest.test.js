@@ -5,6 +5,7 @@ const { createTelemetryIngest, parseTelemetry } = require('../services/telemetry
 const TOPIC = 'fallguard/v1/devices/esp32_001/telemetry';
 const NOW = new Date('2026-12-19T10:00:00.000Z');
 const good = { device_id: 'esp32_001', ax: 0.1, ay: -0.02, az: 0.99, svm: 1.0, pitch: 5.7 };
+const window = { svm_min: 0.33, svm_max: 3.53, sample_count: 100, impact_g: 2.8 };
 
 function harness({ db, emitFails = false } = {}) {
     const calls = { order: [], emitted: [], logs: { info: [], warn: [], error: [] } };
@@ -51,6 +52,10 @@ test('parseTelemetry rejects mismatched device, wrong types and out-of-range val
         [{ ...good, svm: -0.1 }, 'invalid svm'],
         [{ ...good, svm: undefined }, 'invalid svm'],
         [{ ...good, pitch: 181 }, 'invalid pitch'],
+        [{ ...good, svm_max: 3 }, 'invalid telemetry window'],
+        [{ ...good, ...window, svm_max: 0.9 }, 'invalid telemetry window'],
+        [{ ...good, ...window, sample_count: 0 }, 'invalid telemetry window'],
+        [{ ...good, ...window, impact_g: 8 }, 'invalid telemetry window'],
     ];
     for (const [data, reason] of cases) assert.deepEqual(parseTelemetry('esp32_001', data), { reason });
 });
@@ -66,7 +71,16 @@ test('valid telemetry is emitted with received_at before it is stored', async ()
     assert.deepEqual(calls.emitted, [{ ...good, received_at: NOW.toISOString() }]);
     assert.match(db.queries[0].text, /INSERT INTO telemetry_logs/);
     assert.match(db.queries[0].text, /INSERT INTO devices/, 'creates the device row for the foreign key');
-    assert.deepEqual(db.queries[0].values, ['esp32_001', 0.1, -0.02, 0.99, 1.0, 5.7, NOW.toISOString()]);
+    assert.deepEqual(db.queries[0].values, ['esp32_001', 0.1, -0.02, 0.99, 1.0, 5.7, NOW.toISOString(), null, null, null, null]);
+});
+
+test('a high peak reaches the chart even when the last sample is near one g', async () => {
+    const db = recordingDb();
+    const { ingest, calls } = harness({ db });
+    ingest.onMessage(TOPIC, { ...good, ...window }, {});
+    await ingest.stop();
+    assert.deepEqual(calls.emitted, [{ ...good, ...window, received_at: NOW.toISOString() }]);
+    assert.deepEqual(db.queries[0].values.slice(7), [0.33, 3.53, 100, 2.8]);
 });
 
 test('without a database samples are still pushed live', async () => {

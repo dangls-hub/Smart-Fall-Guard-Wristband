@@ -1,4 +1,4 @@
-﻿import VirtualSimulator from './components/VirtualSimulator.jsx';
+import VirtualSimulator from './components/VirtualSimulator.jsx';
 import DeviceControls from './components/DeviceControls.jsx';
 import EvaluationPanel from './components/EvaluationPanel.jsx';
 import LatencyPanel from './components/LatencyPanel.jsx';
@@ -8,11 +8,12 @@ import DeviceCard from './components/DeviceCard.jsx';
 import TelemetryChartCard from './components/TelemetryChartCard.jsx';
 import EmergencyModal from './components/EmergencyModal.jsx';
 import { useSocket } from './hooks/useSocket.js';
+import { nextEmergency } from './lib/dashboardData.js';
 import './styles.css';
 export default function App() {
   const deviceId = import.meta.env.VITE_DEVICE_ID || 'esp32_001';
   const { connected, points, alerts, error, device, commands, updatedAt, apiErrors, refresh, resolveLocal } = useSocket(deviceId);
-  const active = alerts.find(a => !a.is_resolved);
+  const active = nextEmergency(alerts);
   return <div className="app-shell">
     <aside className="sidebar" aria-label="Điều hướng chính">
       <div className="brand"><div className="brand-mark"><ShieldCheck size={24} /></div><div><strong>Fall-Guard</strong><span>WRISTBAND</span></div></div>
@@ -25,12 +26,13 @@ export default function App() {
       <div className="tool-actions"><button className="refresh-button" onClick={refresh}>Làm mới dữ liệu</button></div>{apiErrors.length > 0 && <div className="connection-notice" role="status">Dữ liệu API có thể cũ: {apiErrors.join('; ')}</div>}<section className="stats-grid" aria-label="Thông tin nhanh">
         <div className="stat-card"><span>THIẾT BỊ THEO DÕI</span><strong>01</strong><small>{deviceId}</small></div>
         <div className="stat-card"><span>CẢNH BÁO ĐÃ TẢI</span><strong>{alerts.length}</strong><small>{alerts.filter(a => !a.is_resolved).length} chưa xử lý</small></div>
-        <div className="stat-card"><span>MẪU GIA TỐC</span><strong>{points.length}<em> / 20</em></strong><small>{points.length ? 'Cửa sổ dữ liệu gần nhất' : 'Chờ dữ liệu cảm biến'}</small></div>
+        <div className="stat-card"><span>ĐIỂM GIA TỐC</span><strong>{points.length}<em> / 20</em></strong><small>{points.length ? 'Cửa sổ dữ liệu gần nhất' : 'Chờ dữ liệu cảm biến'}</small></div>
       </section>
-      <section className="content-grid"><DeviceCard deviceId={deviceId} device={device} updatedAt={updatedAt} /><TelemetryChartCard points={points} /></section>
-      <AlertHistoryTable alerts={alerts} /><DeviceControls deviceId={deviceId} commands={commands} refresh={refresh} /><VirtualSimulator deviceId={deviceId} /><EvaluationPanel /><LatencyPanel />
+      <section className="content-grid"><DeviceCard deviceId={deviceId} device={device} updatedAt={updatedAt} /><TelemetryChartCard points={points} alerts={alerts} /></section>
+      <AlertHistoryTable alerts={alerts} onResolved={resolveLocal} />
+      <DeviceControls deviceId={deviceId} commands={commands} refresh={refresh} online={device?.status === 'ONLINE'} impactG={points.at(-1)?.impact_g} />
+      <VirtualSimulator deviceId={deviceId} /><EvaluationPanel /><LatencyPanel />
     </main>
-    {active && <EmergencyModal key={active.event_id} alert={active} onResolved={resolveLocal} />}
+    {active && <EmergencyModal key={active.key} alert={active} onResolved={resolveLocal} />}
   </div>;
 }
-

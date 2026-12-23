@@ -25,9 +25,10 @@ const DEVICE_EXISTS = 'SELECT 1 FROM devices WHERE device_id = $1';
 
 // Newest N samples, returned oldest-first so the dashboard can plot them directly.
 const LATEST_TELEMETRY = `
-    SELECT id, ax, ay, az, svm, pitch, created_at
+    SELECT id, ax, ay, az, svm, pitch, created_at, svm_min, svm_max, sample_count, impact_g
     FROM (
-        SELECT id, ax, ay, az, svm, pitch, created_at AT TIME ZONE 'UTC' AS created_at
+        SELECT id, ax, ay, az, svm, pitch, created_at AT TIME ZONE 'UTC' AS created_at,
+               svm_min, svm_max, sample_count, impact_g
         FROM telemetry_logs
         WHERE device_id = $1
         ORDER BY telemetry_logs.created_at DESC NULLS LAST, id DESC

@@ -30,13 +30,14 @@
 
 ### 🛠️ 1. Phạm Việt Tiến – Embedded & Firmware Lead
 * **Task ID: SP2-HW-01**
+  * **Tiến độ:** Đã triển khai driver FIFO 50 Hz, hiệu chuẩn gyro và lọc bù hướng trọng lực. Chờ log trên bo.
   * **Nhiệm vụ:** Viết Driver đọc MPU6050 tần số 50Hz và tính toán thông số vector chuyển động.
   * **Các bước thực hiện:**
     1. Lập trình đọc thanh ghi cảm biến MPU6050 qua I2C mỗi 20ms ($50Hz$) sử dụng bộ đếm `millis()`.
     2. Cấu hình dải ±8 g rồi chuẩn hóa giá trị gia tốc về đơn vị $g$: $a_x = \frac{\text{RawAcX}}{4096.0}$, $a_y = \frac{\text{RawAcY}}{4096.0}$, $a_z = \frac{\text{RawAcZ}}{4096.0}$.
     3. Tính gia tốc tổng hợp: $SVM = \sqrt{a_x^2 + a_y^2 + a_z^2}$.
     4. Tính góc cảm biến bằng atan2 khi gần tĩnh; bộ lọc bù phải kết hợp gyro và dt sau hiệu chuẩn. Công thức chỉ từ gia tốc không phải bộ lọc bù và không đại diện trực tiếp cho tư thế toàn thân.
-  * **File bàn giao:** `firmware/mpu6050_driver.h`, `firmware/mpu6050_driver.cpp`.
+  * **File bàn giao:** `firmware/SmartFallGuard/mpu6050_driver.h`, `firmware/SmartFallGuard/mpu6050_driver.cpp`.
   * **Thời gian:** 08/11/2026 – 10/11/2026 (14 giờ làm việc).
 
 * **Task ID: SP2-HW-02**
@@ -45,9 +46,9 @@
     1. Triển khai máy trạng thái (FSM - Finite State Machine): `IDLE` $\rightarrow$ `FREE_FALL` $\rightarrow$ `IMPACT` $\rightarrow$ `POSTURE_CHANGE` $\rightarrow$ `INACTIVITY` $\rightarrow$ `LOCAL_ALARM` $\rightarrow$ `CONFIRMED_FALL`.
     2. Cài đặt ngưỡng: Pha 1 ($SVM < 0.5g$), Pha 2 ($SVM > 2.8g$ trong 500ms), Pha 3 ($\Delta \text{Angle} > 45^\circ$), Pha 4 (đánh giá biến thiên theo cửa sổ accel và gyro trong 3s; ngưỡng cần đo/hiệu chỉnh).
     3. Kích hoạt còi hú Buzzer (tần số 2kHz ngắt quãng) và nhấp nháy LED đỏ.
-    4. Lắng nghe nút bấm GPIO 18 (debounce bằng thời gian; nếu dùng ISR chỉ đặt cờ, không làm I/O/MQTT trong ISR). Nếu người dùng ấn nút trong 15s $\rightarrow$ Hủy còi và trở về `IDLE`.
+    4. Lắng nghe nút bấm D6/GPIO12 (debounce bằng thời gian; nếu dùng ISR chỉ đặt cờ, không làm I/O/MQTT trong ISR). Nếu người dùng ấn nút trong 15s $\rightarrow$ Hủy còi và trở về `IDLE`.
     5. Hết 15s không bấm $\rightarrow$ Chuyển sang `CONFIRMED_FALL` và gọi hàm phát gói tin MQTT.
-  * **File bàn giao:** `firmware/fall_detection.h`, `firmware/fall_detection.cpp`, `firmware/SmartFallGuard.ino`.
+  * **File bàn giao:** `firmware/SmartFallGuard/fall_detection.h`, `firmware/SmartFallGuard/fall_detection.cpp`, `firmware/SmartFallGuard/SmartFallGuard.ino`.
   * **Thời gian:** 11/11/2026 – 14/11/2026 (16 giờ làm việc).
 
 ---
@@ -122,7 +123,7 @@
 ---
 
 ## 4. TIÊU CHÍ NGHIỆM THU SPIRAL 2 (DEFINITION OF DONE - DoD)
-* [ ] ESP32 đọc được dữ liệu MPU6050 tần số 50Hz và tính chính xác công thức $SVM$.
+* [ ] ESP8266 đọc được dữ liệu MPU6050 tần số 50Hz và tính chính xác công thức $SVM$.
 * [ ] Thuật toán phát hiện ngã kích hoạt được còi hú tại chỗ; ấn nút vật lý hủy còi thành công.
 * [ ] Khi hết 15s không bấm hủy, gói tin cảnh báo được gửi qua MQTT lên Backend.
 * [ ] Backend phát WebSocket tới Web Dashboard; Modal đỏ bật lên với âm thanh cảnh báo.
@@ -133,7 +134,7 @@
 
 ## 5. NHIỆM VỤ BÁO CÁO & HỌP ĐÁNH GIÁ CUỐI SPIRAL 2
 * **Biên bản họp Spiral Review:** Thứ 7 ngày 14/11/2026 (Họp trực tiếp tại phòng lab).
-* **Nội dung:** Thử nghiệm ngã thực tế (thả rơi cảm biến vào nệm) để kiểm chứng luồng hoạt động End-to-End từ ESP32 lên Dashboard.
+* **Nội dung:** Thử nghiệm ngã thực tế (thả rơi cảm biến vào nệm) để kiểm chứng luồng hoạt động End-to-End từ ESP8266 lên Dashboard.
 * **Đầu ra văn bản:** **Báo cáo Tiến độ Kỹ thuật Tuần 2 (kèm kết quả đo độ trễ và ảnh chụp giao diện)** do Chính và Đăng phụ trách tổng hợp.
 
 ## Cập nhật frontend — 19/12/2026

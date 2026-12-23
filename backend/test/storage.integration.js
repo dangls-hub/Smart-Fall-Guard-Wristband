@@ -36,6 +36,8 @@ test('event storage migrations and pinned transactions on real PostgreSQL', { ti
         await admin.query(read('database/migrations/001_fall_events_ingest.sql'));
         await admin.query(read('database/migrations/002_event_storage.sql'));
         await admin.query(read('database/migrations/003_command_logs.sql'));
+        await admin.query(read('database/migrations/004_simulator_runs.sql'));
+        await admin.query(read('database/migrations/005_telemetry_extrema.sql'));
     };
 
     await t.test('migrate twice without changing historical events or inventing receive times', async () => {

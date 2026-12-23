@@ -12,8 +12,8 @@ const STORE_TELEMETRY = `
         INSERT INTO devices (device_id) VALUES ($1)
         ON CONFLICT (device_id) DO NOTHING
     )
-    INSERT INTO telemetry_logs (device_id, ax, ay, az, svm, pitch, created_at)
-    VALUES ($1, $2, $3, $4, $5, $6, $7::timestamptz AT TIME ZONE 'UTC')
+    INSERT INTO telemetry_logs (device_id, ax, ay, az, svm, pitch, created_at, svm_min, svm_max, sample_count, impact_g)
+    VALUES ($1, $2, $3, $4, $5, $6, $7::timestamptz AT TIME ZONE 'UTC', $8, $9, $10, $11)
 `;
 
 const inRange = (value, min, max) => typeof value === 'number' && Number.isFinite(value)
@@ -30,11 +30,21 @@ function parseTelemetry(topicDeviceId, data) {
     if (data.pitch !== undefined && data.pitch !== null && !inRange(data.pitch, -180, 180)) {
         return { reason: 'invalid pitch' };
     }
-    return { sample: {
+    const sample = {
         device_id: data.device_id,
         ax: data.ax, ay: data.ay, az: data.az, svm: data.svm,
         pitch: data.pitch ?? null,
-    } };
+    };
+    const { svm_min, svm_max, sample_count, impact_g } = data;
+    if ([svm_min, svm_max, sample_count, impact_g].some(value => value !== undefined)) {
+        if (!inRange(svm_min, 0, data.svm) || !inRange(svm_max, data.svm, MAX_AXIS_G) ||
+            !Number.isInteger(sample_count) || !inRange(sample_count, 1, 2147483647) ||
+            !inRange(impact_g, 1.5, 7.5)) {
+            return { reason: 'invalid telemetry window' };
+        }
+        Object.assign(sample, { svm_min, svm_max, sample_count, impact_g });
+    }
+    return { sample };
 }
 
 // db is optional: without it samples are still pushed live but not stored.
@@ -46,7 +56,8 @@ function createTelemetryIngest({ db, emitTelemetry, logger = console, now = () =
     async function store(sample, receivedAt) {
         try {
             await db.query(STORE_TELEMETRY, [sample.device_id, sample.ax, sample.ay, sample.az,
-                sample.svm, sample.pitch, receivedAt]);
+                sample.svm, sample.pitch, receivedAt, sample.svm_min ?? null, sample.svm_max ?? null,
+                sample.sample_count ?? null, sample.impact_g ?? null]);
         } catch {
             // QoS 0 monitoring data: losing one sample is acceptable, never retried.
             logger.error(`[Telemetry] Cannot store sample from ${sample.device_id}`);

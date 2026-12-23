@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { initialCases, metrics, parseEvaluation } from '../lib/evaluation.js';
 export default function EvaluationPanel() {
   const [rows, setRows] = useState(() => {
@@ -32,4 +32,3 @@ export default function EvaluationPanel() {
     <div className="tool-actions"><button onClick={download}>Xuất nhật ký JSON</button><label>Nhập nhật ký JSON<input type="file" accept=".json,application/json" onChange={restore} /></label></div><p role="status">{storageMessage}</p><div className="table-scroll"><table><thead><tr>{['ID', 'Kịch bản', 'Tập', 'Nguồn', 'Phát hiện', 'Đã hủy', 'Nhận từ xa', 'Raw log'].map(title => <th key={title}>{title}</th>)}</tr></thead><tbody>{rows.map(row => <tr key={row.id}><td>{row.id}</td><td>{row.scenario}</td>{[['split', [['evaluation', 'Đánh giá'], ['calibration', 'Hiệu chỉnh']]], ['source', [['hardware', 'Phần cứng'], ['simulator', 'Mô phỏng']]], ...['detected', 'cancelled', 'remote'].map(key => [key, [['', 'Chưa đo'], ['yes', 'Có'], ['no', 'Không']]])].map(([key, options]) => <td key={key}><select aria-label={`${key} ca ${row.id}`} value={row[key]} onChange={e => update(row.id, key, e.target.value)}>{options.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></td>)}<td><input aria-label={`Raw log ca ${row.id}`} value={row.raw_log} onChange={e => update(row.id, 'raw_log', e.target.value)} /></td></tr>)}</tbody></table></div>
   </section>;
 }
-
