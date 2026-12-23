@@ -38,6 +38,8 @@ Nhập JSON vào EasyEDA Standard bằng **File → Open → EasyEDA… → Impo
 
 R4/R5 4,7 kΩ chỉ lắp nếu breakout chưa có pull-up phù hợp lên 3,3 V. MPU6050 INT/XDA/XCL để hở trong bản đọc polling. Còi trong JSON đi qua transistor NPN Q1, có R2 10 kΩ kéo base xuống emitter; kiểm tra thứ tự B/C/E trước khi lắp.
 
+Nếu lắp module còi chủ động ba chân, đối chiếu sơ đồ module và chọn chế độ bật/tắt tương ứng trong firmware. [Đấu và cấu hình còi ba chân](../../firmware/README.md#còi-chủ-động-ba-chân)
+
 ## Nguồn pin và sạc
 
 Đường nguồn trong JSON Rev B:

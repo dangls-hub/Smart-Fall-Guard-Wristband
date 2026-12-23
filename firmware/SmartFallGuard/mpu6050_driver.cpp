@@ -10,6 +10,7 @@ constexpr uint8_t kSampleRateDivider = 0x19;
 constexpr uint8_t kFilterConfig = 0x1A;
 constexpr uint8_t kGyroConfig = 0x1B;
 constexpr uint8_t kAccelConfig = 0x1C;
+constexpr uint8_t kAccelFilter6500 = 0x1D;
 constexpr uint8_t kAccelData = 0x3B;
 constexpr uint8_t kFifoChannels = 0x23;
 constexpr uint8_t kInterruptStatus = 0x3A;
@@ -19,6 +20,11 @@ constexpr uint8_t kFifoData = 0x74;
 constexpr uint8_t kFrameBytes = 12;
 constexpr uint8_t kPowerManagement = 0x6B;
 constexpr uint8_t kWhoAmI = 0x75;
+constexpr uint8_t kMpu6050Id = 0x68;
+constexpr uint8_t kMpu6515Id = 0x74;
+constexpr uint16_t kMpu6050FifoBytes = 1024;
+constexpr uint16_t kMpu6515FifoBytes = 512;
+uint16_t fifoCapacity = kMpu6050FifoBytes;
 constexpr float kAccelLsbPerG = 4096.0f;
 constexpr float kGyroLsbPerDegreePerSecond = 65.5f;
 
@@ -50,19 +56,28 @@ int16_t signedWord(const uint8_t* data) {
 
 bool initMPU6050() {
     uint8_t identity;
-    if (!readRegisters(kWhoAmI, &identity, 1) || identity != kAddress) {
+    if (!readRegisters(kWhoAmI, &identity, 1)) {
         return false;
     }
+    const bool isMpu6515 = identity == kMpu6515Id;
+    if (identity != kMpu6050Id && !isMpu6515) {
+        Serial.printf("[IMU] Unsupported WHO_AM_I=0x%02X\n", identity);
+        return false;
+    }
+    fifoCapacity = isMpu6515 ? kMpu6515FifoBytes : kMpu6050FifoBytes;
 
     // Clock from X gyro. DLPF_CFG=3 gives a 1 kHz base rate, divided by 20.
     if (!writeRegister(kPowerManagement, 0x01) ||
         !writeRegister(kFilterConfig, 0x03) ||
         !writeRegister(kSampleRateDivider, 19) ||
         !writeRegister(kGyroConfig, 0x08) ||  // +/-500 degrees/s
-        !writeRegister(kAccelConfig, 0x10)) { // +/-8 g
+        !writeRegister(kAccelConfig, 0x10) || // +/-8 g
+        (isMpu6515 && !writeRegister(kAccelFilter6500, 0x03))) {
         return false;
     }
     delay(100);
+    Serial.printf("[IMU] %s WHO_AM_I=0x%02X FIFO=%u bytes\n",
+                  isMpu6515 ? "MPU6515" : "MPU6050", identity, fifoCapacity);
     return true;
 }
 
@@ -103,7 +118,7 @@ bool mpuFifoSamples(uint16_t& samples, bool& overflow) {
         return false;
     }
     const uint16_t bytes = (static_cast<uint16_t>(count[0]) << 8) | count[1];
-    overflow = (status & 0x10) != 0 || bytes >= 1024;
+    overflow = (status & 0x10) != 0 || bytes >= fifoCapacity;
     samples = bytes / kFrameBytes;
     return true;
 }

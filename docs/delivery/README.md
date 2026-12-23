@@ -1,5 +1,7 @@
-# Hồ sơ frontend Spiral 4
+# Hồ sơ bàn giao Spiral 4
 
+- [Biên bản nghiệm thu prototype](FINAL_HARDWARE_VALIDATION.md) ghi số đo COM3, kiểm tra phần mềm và phần cần thao tác trên mạch để hoàn tất.
+- [Ảnh dashboard với ESP8266 thật](dashboard-hardware-2026-12-23.png) ghi trạng thái online, biểu đồ gia tốc và cảnh báo gửi bù.
 - TEST_CASES_50_FALLS.xlsx: mẫu 50 ca chưa đo, có công thức confusion matrix, recall, specificity, báo giả và accuracy. Dùng yes/no, evaluation/calibration, hardware/simulator. Chỉ tính ca có raw log. Không sửa công thức cột Class.
 - IOT_BTL_Slide_Nhom4_GEHIHI_DRAFT.pptx: 20 slide trình bày tiến độ, đã render và kiểm tra cấu trúc; chưa có video hoặc animation nhúng, chưa phải deck nghiệm thu.
 - [Chương 1 và Chương 3](CHUONG_1_3_FIRMWARE.docx) trình bày đề tài, mạch, máy trạng thái, lưu ngoại tuyến và kết quả kiểm tra phần mềm của Phạm Việt Tiến.

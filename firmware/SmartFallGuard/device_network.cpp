@@ -44,11 +44,27 @@ bool DeviceTransport::connect(const char* host, uint16_t port) {
         Serial.println(F("[MQTT] Broker DNS lookup failed"));
         return false;
     }
+    if (address != brokerAddress_) {
+        brokerAddress_ = address;
+        useFullRecordBuffer_ = false;
+    }
+    // Negotiate smaller TLS 1.2 records to leave heap for MQTT packet buffers.
+    const bool requestSmallRecords = !useFullRecordBuffer_;
+    client.setBufferSizes(requestSmallRecords ? 4096 : 16384, 512);
     client.setTimeout(1100);
     if (!client.connect(host, port)) {
         char error[96]{};
-        client.getLastSSLError(error, sizeof(error));
+        const int tlsError = client.getLastSSLError(error, sizeof(error));
         Serial.printf("[MQTT] TLS connect failed: %s\n", error);
+        if (tlsError == BR_ERR_TOO_LARGE || tlsError == BR_ERR_BAD_FRAGLEN) {
+            useFullRecordBuffer_ = true;
+        }
+        return false;
+    }
+    if (requestSmallRecords && !client.getMFLNStatus()) {
+        Serial.println(F("[MQTT] TLS record limit not negotiated; retrying with full receive buffer"));
+        client.stop(0);
+        useFullRecordBuffer_ = true;
         return false;
     }
     client.setTimeout(400);
@@ -74,10 +90,19 @@ DeviceNetwork::DeviceNetwork(OfflineQueue& queue, FallDetector& detector, Cancel
 void DeviceNetwork::begin() {
     snprintf(bootId_, sizeof(bootId_), "%06lx-%08lx", static_cast<unsigned long>(ESP.getChipId()),
              static_cast<unsigned long>(ESP.random()));
+    if (!kWifiSsid[0]) {
+        Serial.println(F("[Wi-Fi] Local mode; configure Wi-Fi in device_config.h"));
+        return;
+    }
+    WiFi.persistent(false);
+    WiFi.mode(WIFI_STA);
+    WiFi.setAutoReconnect(true);
+    WiFi.begin(kWifiSsid, kWifiPassword);
+
     IPAddress numeric;
-    if (!kWifiSsid[0] || !kMqttHost[0] || !kMqttPassword[0] || !kMqttCa[0] ||
+    if (!kMqttHost[0] || !kMqttPassword[0] || !kMqttCa[0] ||
         !validDeviceId(kDeviceId) || numeric.fromString(kMqttHost)) {
-        Serial.println(F("[MQTT] Local mode; configure Wi-Fi, broker DNS name and CA in device_config.h"));
+        Serial.println(F("[MQTT] Wi-Fi only; configure broker DNS name and CA in device_config.h"));
         return;
     }
 
@@ -112,10 +137,6 @@ void DeviceNetwork::begin() {
         onMessage(properties, topic, data, length, index, total);
     });
 
-    WiFi.persistent(false);
-    WiFi.mode(WIFI_STA);
-    WiFi.setAutoReconnect(true);
-    WiFi.begin(kWifiSsid, kWifiPassword);
     retryConnectAt_ = millis() - kConnectionRetryMs;
     enabled_ = true;
 }
@@ -125,6 +146,8 @@ void DeviceNetwork::onConnect() {
     subscribed_ = false;
     attemptedEvent_ = false;
     if (!subscriptions_) {
+        Serial.printf("[MQTT] Could not queue subscriptions; free heap=%lu bytes\n",
+                      static_cast<unsigned long>(ESP.getFreeHeap()));
         mqtt_.disconnect(true);
     }
 }
@@ -146,10 +169,23 @@ void DeviceNetwork::onSubscribe(uint16_t packetId, const espMqttClientTypes::Sub
 }
 
 void DeviceNetwork::poll(uint32_t now, bool mayReconnect, const MotionData* motion) {
+    if (!kWifiSsid[0]) {
+        return;
+    }
+    const bool wifiReady = WiFi.status() == WL_CONNECTED && WiFi.localIP() != IPAddress();
+    if (wifiReady != wifiReady_) {
+        wifiReady_ = wifiReady;
+        if (wifiReady) {
+            Serial.print(F("[Wi-Fi] Connected, IP="));
+            Serial.println(WiFi.localIP());
+        } else {
+            Serial.println(F("[Wi-Fi] Disconnected"));
+        }
+    }
     if (!enabled_) {
         return;
     }
-    if (WiFi.status() != WL_CONNECTED) {
+    if (!wifiReady) {
         subscribed_ = false;
         liveEvent_[0] = '\0';
         if (!mqtt_.disconnected()) {

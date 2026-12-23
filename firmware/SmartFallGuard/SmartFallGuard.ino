@@ -1,11 +1,38 @@
 #include <Wire.h>
 #include "device_network.h"
 
-constexpr uint8_t kBuzzer = D5;
-constexpr uint8_t kCancel = D6;
-constexpr uint8_t kLed = D7;
+#if __has_include("board_pins.h")
+#include "board_pins.h"
+#else
+#define FALLGUARD_I2C_SDA D2
+#define FALLGUARD_I2C_SCL D1
+#define FALLGUARD_BUZZER D5
+#define FALLGUARD_CANCEL D6
+#define FALLGUARD_LED D7
+#define FALLGUARD_LED_ACTIVE_LOW false
+#endif
+
+enum class BuzzerMode { ActiveHigh, ActiveLow, Passive };
+#ifndef FALLGUARD_BUZZER_MODE
+#define FALLGUARD_BUZZER_MODE BuzzerMode::Passive
+#endif
+
+constexpr uint8_t kBuzzer = FALLGUARD_BUZZER;
+constexpr BuzzerMode kBuzzerMode = FALLGUARD_BUZZER_MODE;
+constexpr uint8_t kBuzzerOn = kBuzzerMode == BuzzerMode::ActiveLow ? LOW : HIGH;
+constexpr uint8_t kBuzzerOff = kBuzzerMode == BuzzerMode::ActiveLow ? HIGH : LOW;
+constexpr uint8_t kCancel = FALLGUARD_CANCEL;
+constexpr uint8_t kLed = FALLGUARD_LED;
+constexpr uint8_t kLedOn = FALLGUARD_LED_ACTIVE_LOW ? LOW : HIGH;
+constexpr uint8_t kLedOff = FALLGUARD_LED_ACTIVE_LOW ? HIGH : LOW;
 constexpr uint32_t kSamplePeriodMs = 20;
 constexpr uint32_t kDebounceMs = 30;
+
+static_assert(FALLGUARD_I2C_SDA != FALLGUARD_I2C_SCL, "I2C pins must differ");
+static_assert(FALLGUARD_I2C_SDA != kBuzzer && FALLGUARD_I2C_SDA != kCancel && FALLGUARD_I2C_SDA != kLed &&
+              FALLGUARD_I2C_SCL != kBuzzer && FALLGUARD_I2C_SCL != kCancel && FALLGUARD_I2C_SCL != kLed,
+              "I2C cannot share a pin with the buzzer, button or LED");
+static_assert(kBuzzer != D0 || kBuzzerMode != BuzzerMode::Passive, "D0 requires an active buzzer");
 
 FallDetector detector;
 OfflineQueue queue;
@@ -16,7 +43,8 @@ bool goodSample;
 bool buttonRaw;
 bool buttonStable;
 bool finding;
-bool sound;
+bool ledOn;
+bool buzzerOn;
 bool hadAlarm;
 uint32_t buttonChangedMs;
 uint32_t patternStartedMs;
@@ -29,17 +57,34 @@ unsigned readErrors;
 unsigned fifoOverflows;
 char currentId[37]{};
 
-void setOutputs(bool on) {
-    if (sound == on) {
+#ifdef FALLGUARD_SERIAL_TEST
+enum class OutputTest { None, Alarm, Led, Buzzer };
+OutputTest outputTest;
+uint32_t serialTestStartedMs;
+float minSvmG;
+float maxSvmG;
+#endif
+
+void setOutputs(bool led, bool buzzer) {
+    if (ledOn != led) {
+        ledOn = led;
+        digitalWrite(kLed, led ? kLedOn : kLedOff);
+    }
+    if (buzzerOn == buzzer) {
         return;
     }
-    sound = on;
-    digitalWrite(kLed, on ? HIGH : LOW);
-    if (on) {
+    buzzerOn = buzzer;
+    if (kBuzzerMode != BuzzerMode::Passive) {
+        digitalWrite(kBuzzer, buzzer ? kBuzzerOn : kBuzzerOff);
+    } else if (buzzer) {
         tone(kBuzzer, 2000);
     } else {
         noTone(kBuzzer);
     }
+}
+
+void setOutputs(bool on) {
+    setOutputs(on, on);
 }
 
 bool cancelAlarm(const char* eventId) {
@@ -90,12 +135,50 @@ bool wasCancelPressed(uint32_t now) {
     return false;
 }
 
+#ifdef FALLGUARD_SERIAL_TEST
+void pollSerialTest(uint32_t now) {
+    static char input[sizeof("test buzzer")];
+    static size_t length;
+    for (unsigned remaining = sizeof(input); remaining && Serial.available(); --remaining) {
+        const char byte = static_cast<char>(Serial.read());
+        if (byte == '\r' || byte == '\n') {
+            OutputTest requested = OutputTest::None;
+            if (length < sizeof(input)) {
+                input[length] = '\0';
+                if (strcmp(input, "test alarm") == 0) {
+                    requested = OutputTest::Alarm;
+                } else if (strcmp(input, "test led") == 0) {
+                    requested = OutputTest::Led;
+                } else if (strcmp(input, "test buzzer") == 0) {
+                    requested = OutputTest::Buzzer;
+                }
+            }
+            length = 0;
+            if (requested != OutputTest::None) {
+                if (outputTest != OutputTest::None || finding || detector.state() != FallState::Idle) {
+                    Serial.println(F("[TEST] Busy; retry when idle"));
+                } else {
+                    serialTestStartedMs = now;
+                    outputTest = requested;
+                    Serial.println(F("[TEST] Alarm started; press cancel within 15 seconds"));
+                }
+            }
+        } else if (length < sizeof(input)) {
+            input[length++] = byte;
+        }
+    }
+}
+#endif
+
 void updateOutputs(uint32_t now) {
     const bool alarm = detector.state() == FallState::LocalAlarm;
     if (alarm && !hadAlarm) {
         makeEventId(currentId);
         finding = false;
         patternStartedMs = now;
+#ifdef FALLGUARD_SERIAL_TEST
+        outputTest = OutputTest::None;
+#endif
         Serial.printf("[ALARM] %s, cancel window 15000 ms\n", currentId);
     }
     hadAlarm = alarm;
@@ -105,16 +188,42 @@ void updateOutputs(uint32_t now) {
     }
     if (alarm) {
         setOutputs(elapsed % 500 < 250);
-    } else {
-        setOutputs(finding && elapsed % 300 < 120);
+        return;
     }
+#ifdef FALLGUARD_SERIAL_TEST
+    if (outputTest != OutputTest::None) {
+        const uint32_t testElapsed = now - serialTestStartedMs;
+        if (testElapsed < FallDetector::alarmDurationMs) {
+            const bool on = testElapsed % 500 < 250;
+            setOutputs(on && outputTest != OutputTest::Buzzer, on && outputTest != OutputTest::Led);
+            return;
+        }
+        outputTest = OutputTest::None;
+        Serial.println(F("[TEST] Alarm finished"));
+    }
+#endif
+    setOutputs(finding && elapsed % 300 < 120);
 }
 
 void restartSensor(uint32_t now) {
     lastSensorInitMs = now;
+    if (digitalRead(FALLGUARD_I2C_SDA) == LOW && digitalRead(FALLGUARD_I2C_SCL) == HIGH) {
+        // ESP8266 Wire.status() clocks a device that still holds SDA after a reset.
+        const uint8_t busStatus = Wire.status();
+        Serial.printf("[IMU] I2C bus clear status=%u\n", static_cast<unsigned>(busStatus));
+    }
     sensorReady = initMPU6050() && startMpuFifo();
-    Serial.println(sensorReady ? F("[IMU] Ready; keep the sensor still for calibration")
-                              : F("[IMU] Initialization failed"));
+    if (sensorReady) {
+        Serial.println(F("[IMU] Ready; keep the sensor still for calibration"));
+        return;
+    }
+    const int sdaLevel = digitalRead(FALLGUARD_I2C_SDA);
+    const int sclLevel = digitalRead(FALLGUARD_I2C_SCL);
+    Wire.beginTransmission(0x68);
+    const uint8_t probeResult = Wire.endTransmission();
+    Serial.printf("[IMU] Initialization failed; SDA GPIO%u=%d SCL GPIO%u=%d address=0x68 Wire=%u\n",
+                  static_cast<unsigned>(FALLGUARD_I2C_SDA), sdaLevel,
+                  static_cast<unsigned>(FALLGUARD_I2C_SCL), sclLevel, static_cast<unsigned>(probeResult));
 }
 
 void loseSamples(uint32_t now) {
@@ -162,7 +271,19 @@ void readMotion(uint32_t now) {
         const bool newer = !goodSample || static_cast<int32_t>(estimate - lastSampleMs) > 0;
         lastSampleMs = newer ? estimate : lastSampleMs + 1;
         const bool wasCalibrated = detector.calibrated();
+#ifdef FALLGUARD_SERIAL_TEST
+        const FallState previousState = detector.state();
+        minSvmG = validSamples ? min(minSvmG, latest.svm) : latest.svm;
+        maxSvmG = validSamples ? max(maxSvmG, latest.svm) : latest.svm;
+#endif
         detector.sample(lastSampleMs, latest);
+#ifdef FALLGUARD_SERIAL_TEST
+        if (detector.state() != previousState) {
+            static const char* const names[] = {"Idle", "FreeFall", "Impact", "Inactivity", "LocalAlarm"};
+            Serial.printf("[FALL] %s -> %s svm_g=%.3f\n", names[static_cast<unsigned>(previousState)],
+                          names[static_cast<unsigned>(detector.state())], latest.svm);
+        }
+#endif
         if (!wasCalibrated && detector.calibrated()) {
             Serial.println(F("[IMU] Gyro calibration ready"));
         }
@@ -174,12 +295,15 @@ void readMotion(uint32_t now) {
 void setup() {
     Serial.begin(115200);
     pinMode(kCancel, INPUT_PULLUP);
+    digitalWrite(kLed, kLedOff);
     pinMode(kLed, OUTPUT);
+    digitalWrite(kBuzzer, kBuzzerOff);
     pinMode(kBuzzer, OUTPUT);
-    digitalWrite(kLed, LOW);
-    digitalWrite(kBuzzer, LOW);
     buttonRaw = digitalRead(kCancel) == LOW;
     buttonStable = buttonRaw;
+#ifdef FALLGUARD_SERIAL_TEST
+    Serial.println(F("[TEST] Send 'test alarm', 'test led' or 'test buzzer' at 115200 baud"));
+#endif
 
     if (!queue.begin()) {
         Serial.println(F("[QUEUE] LittleFS unavailable; local alert remains available"));
@@ -194,7 +318,7 @@ void setup() {
         Serial.printf("[QUEUE] Pending events: %u\n", static_cast<unsigned>(queue.size()));
     }
 
-    Wire.begin(D2, D1);
+    Wire.begin(FALLGUARD_I2C_SDA, FALLGUARD_I2C_SCL);
     Wire.setClock(100000);
     restartSensor(millis());
     network.begin();
@@ -204,11 +328,23 @@ void setup() {
 void loop() {
     const uint32_t now = millis();
     readMotion(now);
+#ifdef FALLGUARD_SERIAL_TEST
+    pollSerialTest(now);
+#endif
     updateOutputs(now);
 
-    if (wasCancelPressed(now) && detector.state() == FallState::LocalAlarm) {
-        cancelAlarm(nullptr);
-        Serial.println(F("[ALARM] Canceled locally"));
+    if (wasCancelPressed(now)) {
+#ifdef FALLGUARD_SERIAL_TEST
+        Serial.println(F("[BUTTON] Cancel pressed"));
+        if (outputTest != OutputTest::None) {
+            outputTest = OutputTest::None;
+            Serial.println(F("[TEST] Alarm canceled locally"));
+        }
+#endif
+        if (detector.state() == FallState::LocalAlarm) {
+            cancelAlarm(nullptr);
+            Serial.println(F("[ALARM] Canceled locally"));
+        }
     }
     FallEvent event{};
     if (detector.tick(now, false, event)) {
@@ -229,6 +365,11 @@ void loop() {
             Serial.printf(" svm_g=%.3f pitch_accel_deg=%.1f gyro_dps=%.1f,%.1f,%.1f",
                           latest.svm, latest.accelPitchDegrees, latest.gx, latest.gy, latest.gz);
         }
+#ifdef FALLGUARD_SERIAL_TEST
+        if (validSamples) {
+            Serial.printf(" svm_min_g=%.3f svm_max_g=%.3f", minSvmG, maxSvmG);
+        }
+#endif
         Serial.println();
         validSamples = readErrors = fifoOverflows = 0;
         lastReportMs = now;

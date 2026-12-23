@@ -8,7 +8,16 @@ constexpr char kWifiSsid[] = "";
 constexpr char kWifiPassword[] = "";
 #endif
 
-constexpr uint8_t kLed = D7;
+#if __has_include("board_pins.h")
+#include "board_pins.h"
+#else
+#define FALLGUARD_LED D7
+#define FALLGUARD_LED_ACTIVE_LOW false
+#endif
+
+constexpr uint8_t kLed = FALLGUARD_LED;
+constexpr uint8_t kLedOn = FALLGUARD_LED_ACTIVE_LOW ? LOW : HIGH;
+constexpr uint8_t kLedOff = FALLGUARD_LED_ACTIVE_LOW ? HIGH : LOW;
 constexpr uint32_t kStatusIntervalMs = 5000;
 constexpr uint32_t kRetryIntervalMs = 20000;
 
@@ -18,8 +27,8 @@ bool wasConnected;
 
 void setup() {
     Serial.begin(115200);
+    digitalWrite(kLed, kLedOff);
     pinMode(kLed, OUTPUT);
-    digitalWrite(kLed, LOW);
     Serial.println(F("Smart Fall-Guard / SP1-HW-02 / Wi-Fi"));
 
     if (kWifiSsid[0] == '\0') {
@@ -54,7 +63,7 @@ void loop() {
         } else {
             Serial.println(stateChanged ? F("[INFO] Wi-Fi disconnected") : F("[WAIT] Connecting to Wi-Fi"));
         }
-        digitalWrite(kLed, connected ? HIGH : LOW);
+        digitalWrite(kLed, connected ? kLedOn : kLedOff);
         wasConnected = connected;
     }
     if (connected) {

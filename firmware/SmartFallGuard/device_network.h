@@ -20,6 +20,10 @@ public:
     bool disconnected() override { return !client.connected(); }
 
     BearSSL::WiFiClientSecureCtx client;
+
+private:
+    IPAddress brokerAddress_;
+    bool useFullRecordBuffer_ = false;
 };
 
 class DeviceMqtt : public MqttClientSetup<DeviceMqtt> {
@@ -67,6 +71,7 @@ private:
     DeviceMqtt mqtt_;
     BearSSL::X509List* ca_ = nullptr;
     bool enabled_ = false;
+    bool wifiReady_ = false;
     bool subscribed_ = false;
     bool ntpStarted_ = false;
     uint16_t subscriptions_ = 0;
