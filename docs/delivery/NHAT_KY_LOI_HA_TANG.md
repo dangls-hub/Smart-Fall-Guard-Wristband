@@ -1,0 +1,32 @@
+# Nhật ký lỗi và bài học kinh nghiệm — Hạ tầng (IoT Infrastructure)
+
+- **Phụ trách:** Trần Đình Nam
+- **Phạm vi:** Mosquitto Broker, TLS 1.2 & ACL (`broker/`, `certs/`), PostgreSQL 17 & migration (`database/`), Docker Compose (`docker-compose.yml`, `docker-compose.tls.yml`) và kiểm thử tải/heartbeat/LWT.
+- **Nguồn:** lịch sử git (`dcd888e`, `fa5cbc6`), [INFRA_TEST_REPORT.md](../INFRA_TEST_REPORT.md), [VALIDATION.md](../VALIDATION.md), [DATABASE.md](../DATABASE.md) và [FINAL_HARDWARE_VALIDATION.md](FINAL_HARDWARE_VALIDATION.md). Chỉ ghi lỗi có bằng chứng thực tế trong repo.
+
+## Bảng tổng hợp lỗi
+
+| Mã | Ngày / Commit | Mô tả lỗi | Nguyên nhân gốc | Cách sửa | Kiểm chứng / Bài học |
+|---|---|---|---|---|---|
+| INF-BUG-01 | 24/11/2026 (`SP2-INF-02`) | Heartbeat chuyển `OFFLINE` sau **19,706 giây** qua Mosquitto TLS (và **19,742 giây** trên TCP giả lập), vượt mục tiêu KPI $\le 15$ giây. | Ngưỡng quá hạn cấu hình `15 giây` cộng chu kỳ quét `5 giây` tạo khoảng phát hiện danh nghĩa `15–20 giây` từ heartbeat cuối. | Giảm ngưỡng quá hạn xuống `13 giây` và chu kỳ quét xuống `1 giây` để bù trễ xử lý/truy vấn. | Đo lại ngày 19/12/2026 trên `feat/nam-infra-integration` với TCP giả lập và PostgreSQL thật đạt **13,835 giây** (`docs/INFRA_TEST_REPORT.md`). **Bài học:** chu kỳ quét + ngưỡng timeout phải tính cả độ trễ thực tế, không đặt sát ngưỡng KPI. |
+| INF-BUG-02 | 18/12/2026 · `dcd888e` (review PR #13) | (a) Trên PostgreSQL đặt `timezone=Asia/Ho_Chi_Minh`, `TIMESTAMP DEFAULT CURRENT_TIMESTAMP` lưu giờ địa phương thay vì UTC, làm sự kiện mới không hiện trong `GET /api/events`; (b) Tắt server lúc đang có request REST trả `503` thay vì `200`. | Pool CSDL dùng múi giờ mặc định của PostgreSQL server; khi shutdown, pool bị đóng trước khi HTTP request, MQTT và heartbeat dừng hẳn. | Đặt startup option `-c timezone=UTC` cho mọi connection trong `database/db_helper.js`; đổi thứ tự shutdown (dừng HTTP, MQTT, heartbeat trước rồi mới đóng pool, giữ hạn chót tổng). | `api.integration.js` và `postgres.integration.js` đạt **9/9** trên PostgreSQL múi giờ `Asia/Ho_Chi_Minh`; `heartbeat.integration.js` đạt **1/1** (`docs/VALIDATION.md`). **Bài học:** ép UTC ở tầng connection pool và đóng tài nguyên theo thứ tự ngược chiều phụ thuộc. |
+| INF-BUG-03 | 19/12/2026 · `fa5cbc6` (`feat/sp3-nam-event-storage`) | Nhánh `feat/sp3-nam-event-storage` xung đột khi ghép với `main` tại `backend/package.json`, `docs/DATABASE.md`, `docs/VALIDATION.md` và phần trạng thái chung ở `README.md`, `docs/MQTT_TOPICS_SPEC.md`. | Nhiều nhánh cùng sửa tài liệu trạng thái chung và file cấu hình trước khi `002_event_storage.sql` được merge. | Tích hợp trên `feat/nam-infra-integration` (dựa trên `1156338`), giữ nguyên toàn bộ migration `001`–`004` dùng `IF NOT EXISTS`. | Bộ test storage trên PostgreSQL 17 Alpine đạt **7/7** (kiểm tra nâng cấp `001 → 002 → 003`, chạy lại migration, rollback `002`, transaction), unit test đạt **108/108** (`docs/INFRA_TEST_REPORT.md`). **Bài học:** tách migration thành các file đánh số độc lập, idempotent và đồng bộ `main` trước khi mở PR. |
+| INF-BUG-04 | 23/12/2026 (`FINAL_HARDWARE_VALIDATION.md`) | Lượt dừng Mosquitto broker thử nghiệm để kiểm tra mất kết nối từ phía server bị công cụ thực thi chặn lệnh dừng service. | Môi trường sandbox chặn thao tác dừng service hệ thống/container trong phiên thử. | Thay thế một phần bằng phép giữ nút reset bo ESP8266 để kiểm tra mất liên lạc phía thiết bị (`ONLINE → OFFLINE` lúc `14:42:07`, `ONLINE` lại lúc `14:42:29`). | Xác nhận được vòng hồi phục `ONLINE/OFFLINE` từ phía bo, nhưng **kịch bản dừng broker riêng vẫn còn mở** để chạy trên môi trường không bị chặn. **Bài học:** tách rõ kịch bản mất kết nối phía thiết bị (reset/mất Wi-Fi) và phía máy chủ (dừng broker). |
+| INF-BUG-05 | 24/12/2026 (`README.md`, `docs/hardware/README.md`) | Tài liệu hạ tầng, `device_id` mẫu (`esp32_001`, `esp32_002`) và `broker/acl.conf` ghi `ESP32` trong khi bo thực tế là `Wemos D1 mini ESP8266`. | Kế hoạch ban đầu viết trước khi chốt linh kiện thực tế; nếu đổi tên tài khoản trong `acl.conf` sẽ phá tham chiếu của script/firmware đang chạy. | Cập nhật nội dung tài liệu sang `ESP8266`, giữ nguyên `device_id` và tài khoản ACL cũ để đảm bảo tương thích ngược. | Đã thống nhất trên `README.md` và `docs/hardware/README.md`. **Bài học:** đặt `device_id` trung lập theo vai trò (ví dụ `wristband_01`) thay vì gắn tên chip để tránh lệch khi đổi phần cứng. |
+
+## Vấn đề còn tồn tại (chưa đo trên bo thật / ngoài loopback)
+
+| Hạng mục | Hiện trạng | Việc cần làm |
+|---|---|---|
+| Heartbeat timeout trên bo thật | Mới đo `13,835s` trên TCP giả lập + PostgreSQL thật. | Rút nguồn đột ngột bo ESP8266 **10 lần** để đo thời gian chuyển `OFFLINE` thực tế ($\le 15s$). |
+| LWT khi mất Wi-Fi trên bo thật | Mới đo đóng socket qua Mosquitto TLS giả lập (`29,3–32,6 ms`). | Tắt Wi-Fi/router khi bo đang chạy để đo thời gian broker phát LWT theo `keepalive`. |
+| Mất Wi-Fi 5 phút & dừng broker riêng | Mới thử giữ reset bo và gửi bù 1 sự kiện (`ab28d23f-...`). | Ngắt router 5 phút trên bo thật, kiểm tra gửi bù **10/10** sự kiện từ LittleFS, thử mất ACK và queue đầy. |
+| Tải telemetry liên tục | **Đã đo ngày 24/12/2026** với 50 thiết bị TLS trong ~21,6s (500 gói): nhịp rải đều ~25 gói/s lưu **500/500 (100%)**, Mosquitto `0,43–1,27%` CPU / `12,4–13,6 MiB` RAM, PostgreSQL `1,26–4,40%` CPU / `105,1–108,7 MiB` RAM. Khi dồn 50 gói cùng lúc lưu `372/500` do back-pressure 100 ghi DB đồng thời. | Đã hoàn thành trên mô phỏng TLS; ghi chú rõ giới hạn burst đồng loạt nếu báo cáo yêu cầu. |
+| Xác thực API & HTTPS | MQTT đã có TLS 1.2 và ACL `%u`; HTTP REST và Socket.io chưa có xác thực/TLS, chỉ chạy `127.0.0.1`. | Bổ sung JWT/session và HTTPS trước khi mở ra ngoài `loopback`. |
+
+## Bài học rút ra
+
+1. **Cấu hình timeout phải tính cả chu kỳ quét và độ trễ:** Đặt timeout đúng bằng `15s` với chu kỳ quét `5s` chắc chắn vượt KPI `≤ 15s`; cần giảm xuống `13s` / `1s` và đo lại bằng PostgreSQL thật.
+2. **Múi giờ UTC phải được ép ở cấp connection pool:** Không phụ thuộc vào timezone mặc định của server PostgreSQL; `DEFAULT CURRENT_TIMESTAMP` chỉ an toàn khi mọi kết nối đều chạy `-c timezone=UTC`.
+3. **Migration phải idempotent và không xóa volume đang chạy:** Dùng `CREATE ... IF NOT EXISTS` / `ADD COLUMN IF NOT EXISTS` để nâng cấp an toàn từ `001` đến `005` mà không mất dữ liệu.
+4. **Kiểm thử giả lập không thay thế đo trên bo thật:** TLS trên ESP8266 tốn RAM hơn client Node.js, và hành vi mất Wi-Fi khác với đóng socket TCP trên `loopback`.
