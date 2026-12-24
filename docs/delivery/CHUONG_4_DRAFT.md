@@ -1,6 +1,6 @@
 # Thiết kế CSDL và Backend Fall Guard
 
-Bản thảo Chương 4 do Nguyễn Hữu Chính phụ trách (SP4-BE-02). Cập nhật ngày 19 tháng 12 năm 2026. Chương mô tả backend Node.js, cơ sở dữ liệu PostgreSQL, luồng Socket.io và cơ chế Webhook đã triển khai trong repo. Số liệu chỉ lấy từ kiểm thử đã chạy, ghi trong `docs/VALIDATION.md`; chưa có số đo với vòng tay thật.
+Bản thảo Chương 4 do Nguyễn Hữu Chính phụ trách (SP4-BE-02). Cập nhật ngày 24 tháng 12 năm 2026. Chương mô tả backend Node.js, cơ sở dữ liệu PostgreSQL, luồng Socket.io và cơ chế Webhook đã triển khai trong repo. Số liệu chỉ lấy từ kiểm thử đã chạy, ghi trong `docs/VALIDATION.md`; chưa có số đo với vòng tay thật.
 
 Ghi chú khi ghép vào bản Word: các sơ đồ Mermaid cần xuất thành ảnh và đánh số theo chú thích **Hình 4.x**; bảng giữ chú thích **Bảng 4.x**. Mục 4.5.3 (telemetry) và bảng `simulator_runs` thuộc nhánh `feat/sp3-be-telemetry-simulator`, cần merge trước khi nộp.
 
@@ -334,10 +334,13 @@ Một số lỗi cố ý (ví dụ publish lệnh trước khi ghi CSDL, bỏ ki
 |---|---|---|
 | MQTT publish → client Socket.io nhận (30 lần) | Trung bình ~4 ms, tối đa 6,5 ms | Loopback, PostgreSQL thật, peer MQTT giả |
 | Lần đầu qua Mosquitto thật | 46,6 ms (gồm mở kết nối CSDL) | Máy cục bộ |
+| Stack của dự án, Telegram và Gmail thật bật (23/12/2026) | 48,1 ms từ lúc nhận tới lúc lưu và phát Socket.io | Mosquitto có mật khẩu/ACL, PostgreSQL 17, thiết bị mô phỏng |
 | Mục tiêu SP2-BE-01 | < 100 ms | — |
 
-Các số trên chỉ đo phần backend trên một máy. Chúng **không** phải độ trễ đầu-cuối của hệ thống. Độ trễ từ lúc va chạm tới lúc dashboard hiển thị (mốc A0/A1 → C, mục tiêu ≤ 2000 ms) cần vòng tay thật, Wi-Fi thật và đồng bộ đồng hồ. Công cụ đo đã sẵn sàng (`LATENCY_LOG`, `npm run latency:report`) nhưng chưa có số liệu; kết quả sẽ được bổ sung ở Chương 6 sau 30 lần đo.
+Các số trên chỉ đo đoạn xử lý trong backend trên một máy, **không** phải độ trễ đầu-cuối của hệ thống. Nhóm quyết định không đo độ trễ đầu-cuối (từ lúc va chạm tới lúc dashboard hiển thị, mốc A0/A1 → C) trong phạm vi đồ án, vì phép đo cần vòng tay đeo trên người, Wi-Fi thật và đồng bộ đồng hồ giữa ba máy. Công cụ đo đã được chuẩn bị sẵn (`LATENCY_LOG`, `npm run latency:report`, xem `docs/LATENCY_TOOLING.md`) để đo khi phát triển tiếp.
+
+Các lỗi gặp trong quá trình phát triển backend, nguyên nhân và cách khắc phục được tổng hợp trong nhật ký lỗi backend (`docs/delivery/NHAT_KY_LOI_BACKEND.md`).
 
 ### Kết chương
 
-Backend đã hiện thực đầy đủ các luồng lõi: nhận cảnh báo có chống trùng và xác nhận sau khi lưu, phát realtime qua Socket.io, lệnh hai chiều có theo dõi vòng đời, cảnh báo đa kênh qua Telegram và Email không làm chậm luồng chính, và REST API cho dashboard. Cơ sở dữ liệu dùng ràng buộc UNIQUE làm chốt chặn cuối cho tính đúng của dữ liệu, tách bạch dữ liệu mô phỏng và lưu thời gian theo UTC. Những việc còn lại gồm: xác thực và phân quyền, chính sách xóa telemetry cũ và đo độ trễ đầu-cuối với phần cứng.
+Backend đã hiện thực đầy đủ các luồng lõi: nhận cảnh báo có chống trùng và xác nhận sau khi lưu, phát realtime qua Socket.io, lệnh hai chiều có theo dõi vòng đời, cảnh báo đa kênh qua Telegram và Email không làm chậm luồng chính, và REST API cho dashboard. Cơ sở dữ liệu dùng ràng buộc UNIQUE làm chốt chặn cuối cho tính đúng của dữ liệu, tách bạch dữ liệu mô phỏng và lưu thời gian theo UTC. Hướng phát triển tiếp gồm: xác thực và phân quyền, chính sách xóa telemetry cũ và đo độ trễ đầu-cuối với phần cứng bằng công cụ đã chuẩn bị.
