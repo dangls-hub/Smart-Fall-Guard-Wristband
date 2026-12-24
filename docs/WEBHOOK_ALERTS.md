@@ -23,7 +23,7 @@ sequenceDiagram
 
 1. Trong Telegram, nhắn `@BotFather` → `/newbot` → đặt tên và username (kết thúc bằng `bot`). BotFather trả **token** dạng `123456789:AA...`. Token là mật khẩu của bot: chỉ ghi vào `.env`, không gửi qua chat/commit.
 2. Tạo nhóm gia đình, thêm bot vào nhóm. Nút bấm dùng callback nên không cần tắt privacy mode.
-3. Lấy **chat ID**: gửi một tin bất kỳ trong nhóm (ví dụ `/start@ten_bot`), sau đó mở trên máy của mình `https://api.telegram.org/bot<TOKEN>/getUpdates` và tìm `"chat":{"id":-100...}`. ID nhóm là số âm; chat riêng với bot là số dương. Làm bước này **khi backend đang tắt**, vì backend cũng đọc `getUpdates` và sẽ xác nhận các update đã đọc.
+3. Lấy **chat ID**: gửi lệnh `/start@ten_bot` trong nhóm (privacy mode đang bật nên bot không nhận tin nhắn thường trong nhóm, chỉ nhận lệnh có kèm tên bot), sau đó mở trên máy của mình `https://api.telegram.org/bot<TOKEN>/getUpdates` và tìm `"chat":{"id":-100...}`. ID nhóm là số âm; chat riêng với bot là số dương. Làm bước này **khi backend đang tắt**, vì backend cũng đọc `getUpdates` và sẽ xác nhận các update đã đọc.
 4. Ghi vào `.env` ở gốc repo:
 
 ```dotenv
@@ -38,7 +38,7 @@ Nếu bot từng được đặt webhook (`setWebhook`) hoặc một tiến trì
 ## Cài đặt Email (ví dụ Gmail)
 
 1. Bật xác minh 2 bước cho tài khoản Gmail gửi cảnh báo (nên dùng tài khoản riêng của nhóm).
-2. Tạo **App Password** tại Google Account → Security → App passwords. Dùng mật khẩu 16 ký tự này, không dùng mật khẩu đăng nhập.
+2. Tạo **App Password** tại Google Account → Security → App passwords. Dùng mật khẩu 16 ký tự này, không dùng mật khẩu đăng nhập. Google hiển thị mật khẩu thành 4 nhóm cách nhau bởi dấu cách: bỏ hết dấu cách khi ghi vào `.env`.
 3. Ghi vào `.env`:
 
 ```dotenv
