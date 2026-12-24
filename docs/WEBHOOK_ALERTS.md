@@ -135,4 +135,4 @@ Resolve qua Telegram dùng **cùng câu SQL** với `POST /api/events/:id/resolv
 - `npm test`: `test/alertMessage.test.js` (định dạng, escape HTML, giờ VN, `callback_data`) và `test/webhookAlert.test.js` (Telegram/SMTP giả: cấu hình, retry, timeout, 429, hàng đợi, chỉ sự kiện mới, ACK/socket không bị chậm khi kênh gửi treo, nút bấm, `stop()`).
 - `npm run test:alert-postgres`: thêm kiểm tra qua `server.js` thật với PostgreSQL thật và Bot API giả: một tin Telegram cho mỗi sự kiện mới, không gửi cho bản trùng, nút bấm đổi `is_resolved` trong CSDL đúng một lần, chat lạ bị từ chối.
 
-Gửi thật tới Telegram/Gmail cần chủ repo tự thử, xem [VALIDATION.md](VALIDATION.md#sp3-be-01--19122026).
+Gửi thật tới Telegram và Gmail đã thử ngày 23/12/2026 với một alert mô phỏng: tin Telegram có hai nút, email đến hộp thư đến, nút **Đã hỗ trợ an toàn** cập nhật CSDL. Xem [VALIDATION.md](VALIDATION.md#sp3-be-01-gửi-thật--23122026).

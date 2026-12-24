@@ -319,11 +319,12 @@ Phản hồi thành công có dạng `{ data, meta? }`, phản hồi lỗi có d
 
 ### 4.10 Kiểm thử Backend
 
-Backend được kiểm thử ở ba mức, số liệu chi tiết trong `docs/VALIDATION.md`:
+Backend được kiểm thử ở bốn mức, số liệu chi tiết trong `docs/VALIDATION.md`:
 
 1. **Kiểm thử đơn vị** (`npm test`, 122 bài tính cả nhánh telemetry): HTTP thật với CSDL và broker giả lập. Bao gồm cả các trường hợp lỗi như payload sai, CSDL mất kết nối, broker không PUBACK, Telegram trả 429.
 2. **Kiểm thử tích hợp với PostgreSQL 17 thật**: cảnh báo, lệnh, REST, heartbeat, telemetry và simulator. Mỗi bài tạo database dùng một lần, chạy migration hai lần, rồi xóa dữ liệu thử.
 3. **Kiểm thử đầu-cuối trên máy**: Mosquitto thật với mật khẩu và ACL của dự án, `server.js`, một client Socket.io đóng vai dashboard, và script `demo_device` đóng vai vòng tay. Client nhận đủ telemetry và cảnh báo ngã; CSDL có đúng một sự kiện; thiết bị nhận `event_ack`. Bộ Postman Collection (17 request chính và 2 request simulator) chạy bằng newman với backend thật đều đạt.
+4. **Thử với dịch vụ thật** (23/12/2026): backend chạy với Mosquitto và PostgreSQL của dự án, bot Telegram thật và Gmail SMTP. Một cảnh báo ngã mô phỏng tạo đúng một tin trong nhóm Telegram (kèm hai nút) và một email. Bấm **Đã hỗ trợ an toàn** trên Telegram làm sự kiện chuyển sang `is_resolved = true` trong CSDL và tin nhắn được sửa, ghi tên người xử lý và thời điểm.
 
 Một số lỗi cố ý (ví dụ publish lệnh trước khi ghi CSDL, bỏ kiểm tra `device_id` của ack) đã được thử đưa vào code; bộ kiểm thử đều phát hiện được.
 
@@ -339,4 +340,4 @@ Các số trên chỉ đo phần backend trên một máy. Chúng **không** ph�
 
 ### Kết chương
 
-Backend đã hiện thực đầy đủ các luồng lõi: nhận cảnh báo có chống trùng và xác nhận sau khi lưu, phát realtime qua Socket.io, lệnh hai chiều có theo dõi vòng đời, cảnh báo đa kênh qua Telegram và Email không làm chậm luồng chính, và REST API cho dashboard. Cơ sở dữ liệu dùng ràng buộc UNIQUE làm chốt chặn cuối cho tính đúng của dữ liệu, tách bạch dữ liệu mô phỏng và lưu thời gian theo UTC. Những việc còn lại gồm: xác thực và phân quyền, xử lý `sync` gửi bù khi firmware hỗ trợ, chính sách xóa telemetry cũ, gửi thử Telegram và Email thật, và đo độ trễ đầu-cuối với phần cứng.
+Backend đã hiện thực đầy đủ các luồng lõi: nhận cảnh báo có chống trùng và xác nhận sau khi lưu, phát realtime qua Socket.io, lệnh hai chiều có theo dõi vòng đời, cảnh báo đa kênh qua Telegram và Email không làm chậm luồng chính, và REST API cho dashboard. Cơ sở dữ liệu dùng ràng buộc UNIQUE làm chốt chặn cuối cho tính đúng của dữ liệu, tách bạch dữ liệu mô phỏng và lưu thời gian theo UTC. Những việc còn lại gồm: xác thực và phân quyền, chính sách xóa telemetry cũ và đo độ trễ đầu-cuối với phần cứng.
