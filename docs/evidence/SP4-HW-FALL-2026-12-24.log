@@ -1,0 +1,46 @@
+# Bang chung thu nghiem nga that khong day (chay pin) - 2026-12-24
+# Thiet bi: esp8266_tien_01 | Kenh: MQTT/TLS 1.2 (10.184.125.52:18884 -> fallguard-final-mqtt)
+# Backend: http://127.0.0.1:15057 | DB: fallguard-final-pg (127.0.0.1:55437) | Dashboard: http://127.0.0.1:15178
+# Nguon log: backend task-125.log + GET /api/events?limit=50 (chua co Serial [FALL]/[BUTTON] do chay pin khong day)
+
+=== MQTT BROKER TLS HANDSHAKE ===
+1798111655: New client connected from 172.17.0.1:41464 as esp8266_tien_01 (p4, c1, k10, u'esp8266_tien_01').
+1798111655: Client esp8266_tien_01 negotiated TLSv1.2 cipher ECDHE-RSA-AES256-GCM-SHA384
+
+=== DOWNLINK COMMANDS (ACKED OVER MQTT/TLS 1.2) ===
+[Command] Sent FIND_DEVICE to esp8266_tien_01 as bd96fc31-3b79-4938-b331-6ad28317549e
+[MQTT] Message fallguard/v1/devices/esp8266_tien_01/command_ack {
+  command_id: 'bd96fc31-3b79-4938-b331-6ad28317549e',
+  device_id: 'esp8266_tien_01',
+  status: 'APPLIED'
+}
+[Command] esp8266_tien_01/bd96fc31-3b79-4938-b331-6ad28317549e ACKED
+
+[Command] Sent CONFIG_THRESHOLD to esp8266_tien_01 as 4f687481-ecef-4a4e-8d87-945cb3e193f5
+[MQTT] Message fallguard/v1/devices/esp8266_tien_01/command_ack {
+  command_id: '4f687481-ecef-4a4e-8d87-945cb3e193f5',
+  device_id: 'esp8266_tien_01',
+  status: 'APPLIED'
+}
+[Command] esp8266_tien_01/4f687481-ecef-4a4e-8d87-945cb3e193f5 ACKED
+
+=== ALL 9 REAL HARDWARE FALL_CONFIRMED EVENTS (DB id 4..12) ===
+#1  id=4  event_id=60207203-f5d1-419d-87e2-a3be0c585a4c  is_synced=false  is_resolved=true   svm_peak=3.989596  pitch=86.03381   occurred=2026-12-24T11:41:18.000Z  received=2026-12-24T11:41:40.231Z  backend_ms=6.2
+#2  id=5  event_id=bbf8f699-dd43-44f5-a79f-66c4917d4668  is_synced=false  is_resolved=true   svm_peak=5.681376  pitch=-82.50465  occurred=2026-12-24T11:43:23.000Z  received=2026-12-24T11:43:46.317Z  backend_ms=4.3
+#3  id=6  event_id=ceb8337d-b97b-47b1-8eeb-2a17abb08ce6  is_synced=true   is_resolved=false  svm_peak=3.996267  pitch=86.1275    occurred=2026-12-24T11:50:56.000Z  received=2026-12-24T11:51:59.479Z  backend_ms=5.7  (OFFLINE SYNC via /sync after broker stop)
+#4  id=7  event_id=9ce0212b-5594-4dd5-920e-09e970a3a16d  is_synced=false  is_resolved=true   svm_peak=4.876488  pitch=50.97766   occurred=2026-12-24T11:55:13.000Z  received=2026-12-24T11:55:36.129Z  backend_ms=4.9
+#5  id=8  event_id=b8309b72-0e26-4537-8026-842bd4e94869  is_synced=false  is_resolved=true   svm_peak=5.178094  pitch=46.8472    occurred=2026-12-24T11:56:36.000Z  received=2026-12-24T11:56:57.544Z  backend_ms=3.6
+#6  id=9  event_id=ce146a2a-d1d3-4f35-8981-e7647c717e6e  is_synced=false  is_resolved=true   svm_peak=5.860917  pitch=-58.41407  occurred=2026-12-24T11:57:42.000Z  received=2026-12-24T11:58:04.411Z  backend_ms=3.7
+#7  id=10 event_id=d9ce0958-9e82-4aba-b71f-d6f4970b1e60  is_synced=false  is_resolved=true   svm_peak=6.966853  pitch=-10.69157  occurred=2026-12-24T11:58:28.000Z  received=2026-12-24T11:58:50.400Z  backend_ms=4.7
+#8  id=11 event_id=6b28b41f-49a9-4ed2-818f-df5185cea127  is_synced=false  is_resolved=true   svm_peak=7.630966  pitch=-2.531279  occurred=2026-12-24T12:00:29.000Z  received=2026-12-24T12:00:49.967Z  backend_ms=3.4
+#9  id=12 event_id=d31fc927-2247-4cb7-bd00-e3c2b4190e37  is_synced=false  is_resolved=true   svm_peak=5.622772  pitch=8.745302   occurred=2026-12-24T12:00:58.000Z  received=2026-12-24T12:01:21.803Z  backend_ms=3.9
+
+=== SUMMARY ===
+Total FALL_CONFIRMED hardware events: 9 (8 online, 1 offline sync via LittleFS)
+svm_peak range: 3.990 g - 7.631 g
+Backend store & emit latency: min 3.4 ms, max 6.2 ms, avg 4.49 ms
+Online occurred_at -> received_at (includes 3s inactivity + 15s cancel window): 20.97 s - 23.80 s
+Offline sync event (id=6): broker stopped before fall at 11:50:56Z; reconnected TLSv1.2 at 1798113119 and synced at 11:51:59.479Z (no duplicate)
+
+=== CASE #10 (LOCAL HARDWARE CANCEL) ===
+Local cancel button pressed on wristband during alarm window -> no FALL_CONFIRMED published to MQTT/PostgreSQL (remote CANCEL_ALARM UI button not used/not present in this dashboard session).

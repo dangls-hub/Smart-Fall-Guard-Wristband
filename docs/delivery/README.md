@@ -10,6 +10,8 @@
 - [Chương 4 bản thảo](CHUONG_4_DRAFT.md) (Chính, SP4-BE-02): kiến trúc backend, CSDL, MQTT, Socket.io, lệnh downlink, webhook (đã cập nhật gửi Telegram/Gmail thật 23/12/2026), REST, kiểm thử. Sơ đồ Mermaid cần xuất ảnh khi ghép Word. Chưa có số đo độ trễ đầu-cuối.
 - [Chương 5 và Chương 6 bản cập nhật](CHUONG_5_6_DRAFT.md) (Đỗ Hải Đăng, cập nhật 24/12/2026 theo `main` `a1434ae`): thiết kế giao diện, hợp đồng Socket.io/REST thực tế, 11/11 test frontend, kết quả kiểm tra responsive và giới hạn hiện tại.
 - [Nhật ký lỗi và bài học frontend](NHAT_KY_LOI_FRONTEND.md) (Đỗ Hải Đăng, cập nhật 24/12/2026): tổng hợp 7 mục lỗi (`FE-BUG-01`–`FE-BUG-07`), nguyên nhân gốc, cách sửa, commit đối chiếu và bài học rút ra.
+- [Nhật ký lỗi và bài học firmware](NHAT_KY_LOI_FIRMWARE.md) (Phạm Việt Tiến, cập nhật 24/12/2026): tổng hợp 5 lỗi thực tế (`FW-BUG-01`–`FW-BUG-05`) từ lịch sử git & biên bản nghiệm thu, nguyên nhân gốc, cách sửa và vấn đề còn tồn tại.
+- [Tài liệu bổ sung báo cáo — Phần Tiến](BAO_CAO_TIEN_BO_SUNG.md) (Phạm Việt Tiến, cập nhật 24/12/2026): bảng yêu cầu chức năng/phi chức năng (6 KPI `SPIRAL_4`), lợi ích & bài toán kinh tế (Ch1 mục 1.6), an toàn phía thiết bị (định danh, xác minh chứng thư TLS, OTA).
 - [Kịch bản demo và chú thích ảnh](DEMO_SCRIPT.md) (Đỗ Hải Đăng, cập nhật 24/12/2026): kịch bản quay demo 4 phút 45 giây theo hệ thống thật + bảng chú thích 8 ảnh màn hình chính. Chưa có file `demo_video.mp4`.
 
 Chưa thể ghi kết quả 50 ca, thời lượng pin hay độ trễ toàn tuyến từ mã nguồn. Cần nhóm thử phần cứng, lưu log và cập nhật báo cáo trước nghiệm thu.

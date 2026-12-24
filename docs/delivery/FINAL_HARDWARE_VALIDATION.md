@@ -42,3 +42,34 @@ Mỗi phép đo chỉ cập nhật trạng thái khi có log hoặc quan sát gh
 14:42:58.722 [BUTTON] Cancel pressed
 14:42:58.723 [TEST] Alarm canceled locally
 ```
+
+## Bổ sung thử nghiệm ngã thật không dây (chạy pin) — 24/12/2026
+
+- **Kết nối:** `esp8266_tien_01` chạy pin không dây, kết nối MQTT/TLS 1.2 (`ECDHE-RSA-AES256-GCM-SHA384`) tới `fallguard-final-mqtt` (`10.184.125.52:18884`), backend `http://127.0.0.1:15057`, DB `fallguard-final-pg` (`127.0.0.1:55437`), Dashboard `http://127.0.0.1:15178/`.
+- **Log bằng chứng đầy đủ:** [SP4-HW-FALL-2026-12-24.log](../evidence/SP4-HW-FALL-2026-12-24.log)
+- **Telemetry:** Nhịp gửi ~1 gói / 2 s với `sample_count: 99–100` (xấp xỉ 50 Hz).
+- **Lệnh downlink thật (`ACKED`):**
+  - `FIND_DEVICE` (`bd96fc31-3b79-4938-b331-6ad28317549e`) → `APPLIED`
+  - `CONFIG_THRESHOLD` (`4f687481-ecef-4a4e-8d87-945cb3e193f5`) → `APPLIED`
+- **Sự kiện `FALL_CONFIRMED` thật (9/9 ghi nhận đủ trên PostgreSQL: 8 trực tuyến `is_synced=false`, 1 gửi bù offline `is_synced=true`):**
+
+| STT | DB ID | `event_id` | Loại | `occurred_at` (UTC) | `received_at` (UTC) | `svm_peak` | `pitch_angle` | Backend xử lý |
+|---:|---:|---|---|---|---|---:|---:|---:|
+| 1 | 4 | `60207203-f5d1-419d-87e2-a3be0c585a4c` | Online | `11:41:18Z` | `11:41:40.231Z` | `3,990 g` | `86,03°` | `6,2 ms` |
+| 2 | 5 | `bbf8f699-dd43-44f5-a79f-66c4917d4668` | Online | `11:43:23Z` | `11:43:46.317Z` | `5,681 g` | `-82,50°` | `4,3 ms` |
+| 3 | 6 | `ceb8337d-b97b-47b1-8eeb-2a17abb08ce6` | **Offline sync** | `11:50:56Z` | `11:51:59.479Z` | `3,996 g` | `86,13°` | `5,7 ms` |
+| 4 | 7 | `9ce0212b-5594-4dd5-920e-09e970a3a16d` | Online | `11:55:13Z` | `11:55:36.129Z` | `4,876 g` | `50,98°` | `4,9 ms` |
+| 5 | 8 | `b8309b72-0e26-4537-8026-842bd4e94869` | Online | `11:56:36Z` | `11:56:57.544Z` | `5,178 g` | `46,85°` | `3,6 ms` |
+| 6 | 9 | `ce146a2a-d1d3-4f35-8981-e7647c717e6e` | Online | `11:57:42Z` | `11:58:04.411Z` | `5,861 g` | `-58,41°` | `3,7 ms` |
+| 7 | 10 | `d9ce0958-9e82-4aba-b71f-d6f4970b1e60` | Online | `11:58:28Z` | `11:58:50.400Z` | `6,967 g` | `-10,69°` | `4,7 ms` |
+| 8 | 11 | `6b28b41f-49a9-4ed2-818f-df5185cea127` | Online | `12:00:29Z` | `12:00:49.967Z` | `7,631 g` | `-2,53°` | `3,4 ms` |
+| 9 | 12 | `d31fc927-2247-4cb7-bd00-e3c2b4190e37` | Online | `12:00:58Z` | `12:01:21.803Z` | `5,623 g` | `8,75°` | `3,9 ms` |
+
+- **Thống kê nhanh phiên 24/12/2026 (10 ca thử: 9 `FALL_CONFIRMED` + 1 hủy tại chỗ trên vòng tay):**
+  - `svm_peak` (9 ca xác nhận): **`3,990 g – 7,631 g`**.
+  - Thời gian backend lưu PostgreSQL & emit Socket.io: **`3,4 ms – 6,2 ms`** (trung bình **`4,49 ms`**).
+  - Tổng độ trễ `occurred_at → received_at` của 8 ca online (bao gồm **3 s bất động + 15 s chờ hủy**): **`20,97 s – 23,80 s`**.
+  - **Ca 10 (hủy tại chỗ trên phần cứng):** Người thử bấm nút hủy trực tiếp trên vòng tay khi đang báo động, xác nhận không phát sinh bản ghi `FALL_CONFIRMED` gửi lên MQTT/PostgreSQL.
+- **Kiểm thử gửi bù ngoại tuyến (dừng broker thật):** Tạm dừng `fallguard-final-mqtt`, bo phát hiện ngã lúc `11:50:56Z` và lưu vào LittleFS. Khi bật lại broker, bo kết nối lại TLS 1.2 sau ~4 s và gửi bù qua topic `sync`; PostgreSQL lưu đúng `1` bản ghi (`id=6`, `is_synced=true`, không trùng lặp).
+
+- **Ghi chú trung thực:** Phiên chạy pin không dây ghi nhận trọn luồng MQTT/TLS → Backend → PostgreSQL → Dashboard (`FALL_CONFIRMED`, `is_synced=false`, `is_resolved=true`). Do không cắm cáp USB nên không có dòng Serial trung gian `[FALL] FreeFall -> Impact -> Inactivity` và `[BUTTON] Cancel pressed` của riêng phiên này. Ca hủy bằng nút thật trên USB đã có ở phiên 23/12; các ca còn lại cần ghi nhận tiếp nếu nhóm dùng số đo thật gồm: bộ 50 ca có nhãn, phép đo độ trễ A1→C 30 lần, và đo dòng/xả pin 24 giờ.
