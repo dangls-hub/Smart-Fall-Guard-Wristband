@@ -10,7 +10,7 @@ Hệ thống gồm vòng đeo tay ESP8266, broker Mosquitto, backend Node.js, Po
 
 | Tài sản | Vì sao quan trọng |
 |---|---|
-| Sự kiện ngã và dữ liệu gia tốc | Dữ liệu sức khỏe của người cao tuổi, là dữ liệu cá nhân nhạy cảm |
+| Sự kiện ngã và dữ liệu gia tốc | Dữ liệu sức khỏe của người đeo, là dữ liệu cá nhân nhạy cảm |
 | Lệnh downlink (`CANCEL_ALARM`, `CONFIG_THRESHOLD`) | Kẻ xấu gửi được lệnh có thể tắt báo động hoặc nâng ngưỡng để thiết bị không báo ngã: ảnh hưởng trực tiếp tới an toàn tính mạng |
 | Danh tính thiết bị | Giả mạo thiết bị có thể tạo cảnh báo giả hoặc che cảnh báo thật |
 | Thông tin liên hệ nhận cảnh báo | Chat ID Telegram, địa chỉ email của người thân |
@@ -31,7 +31,7 @@ Hệ thống gồm vòng đeo tay ESP8266, broker Mosquitto, backend Node.js, Po
 | 9 | Có danh sách tài sản (vị trí, phiên bản firmware, ngày cấp và hạn chứng thư) | **Chưa làm** | Cần lập bảng ngắn: `device_id`, người dùng/vị trí, commit firmware, ngày cấp tài khoản MQTT, hạn chứng thư. Script cấp chứng thư đặt CA 3650 ngày, chứng thư broker 365 ngày ([scripts/provision-mqtt-tls.sh](../../scripts/provision-mqtt-tls.sh)) | Nam |
 | 10 | Có nhật ký truy cập và thao tác quản trị, lưu ở nơi người dùng thường không xóa được | **Một phần** | Bảng `command_logs` lưu mọi lệnh downlink: thời điểm tạo, gửi, hết hạn, trạng thái, kết quả ack. Resolve qua Telegram ghi tên người bấm vào log và tin nhắn. **Chưa có:** nhật ký truy cập REST theo người dùng (chưa có tài khoản), log ứng dụng chỉ ra console | Chính |
 | 11 | Đã xác định thời hạn lưu dữ liệu và cơ chế xóa | **Chưa làm** | Chưa có chính sách xóa `telemetry_logs` (khoảng 43.200 dòng/ngày/thiết bị). Đề xuất ở mục 4 | Chính |
-| 12 | Đã xác định căn cứ pháp lý; có cơ chế lấy đồng ý và cho phép yêu cầu xóa dữ liệu cá nhân | **Chưa làm** | Hệ thống thu dữ liệu sức khỏe của người cao tuổi. Cần viết ở mục 7 | Nam |
+| 12 | Đã xác định căn cứ pháp lý; có cơ chế lấy đồng ý và cho phép yêu cầu xóa dữ liệu cá nhân | **Chưa làm** | Hệ thống thu dữ liệu sức khỏe của người đeo. Cần viết ở mục 7 | Nam |
 
 **Tổng hợp:** 4 mục đã làm, 3 mục làm một phần, 5 mục chưa làm (chưa tính các ô cần xác nhận).
 
