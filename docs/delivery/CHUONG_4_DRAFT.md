@@ -172,7 +172,7 @@ Một số quyết định thiết kế đáng chú ý:
 | Migration | Nội dung | Task |
 |---|---|---|
 | `001_fall_events_ingest.sql` | Thêm `event_id`, `source`, `boot_id`, `uptime_ms`, `occurred_at`, `received_at` và chỉ mục chống trùng cho `fall_events` | SP2-BE-01 |
-| `002_event_storage.sql` | Lưu trữ sự kiện, chỉ mục `telemetry_logs (device_id, created_at)` (Trần Đình Nam, đang chờ merge) | SP3-INF |
+| `002_event_storage.sql` | Lưu trữ sự kiện, chỉ mục `telemetry_logs (device_id, created_at)` (Trần Đình Nam, đã merge) | SP3-INF |
 | `003_command_logs.sql` | Thêm cột vòng đời lệnh và hai chỉ mục cho `command_logs` | SP3-BE-02 |
 | `004_simulator_runs.sql` | Tạo bảng `simulator_runs` | Bổ sung SP3 |
 
