@@ -1,8 +1,8 @@
 # Thiết kế CSDL và Backend Fall Guard
 
-Bản thảo Chương 4 do Nguyễn Hữu Chính phụ trách (SP4-BE-02). Cập nhật ngày 24 tháng 12 năm 2026. Chương mô tả backend Node.js, cơ sở dữ liệu PostgreSQL, luồng Socket.io và cơ chế Webhook đã triển khai trong repo. Số liệu chỉ lấy từ kiểm thử đã chạy, ghi trong `docs/VALIDATION.md`; chưa có số đo với vòng tay thật.
+Bản thảo Chương 4 do Nguyễn Hữu Chính phụ trách (SP4-BE-02). Cập nhật ngày 24 tháng 12 năm 2026. Chương mô tả backend Node.js, cơ sở dữ liệu PostgreSQL, luồng Socket.io và cơ chế Webhook đã triển khai trong repo. Số liệu đối chiếu từ `docs/VALIDATION.md`, `docs/INFRA_TEST_REPORT.md` và kết quả thử nghiệm với vòng tay thật ngày 23–24/12/2026 (`docs/delivery/FINAL_HARDWARE_VALIDATION.md`, `docs/evidence/SP4-HW-FALL-2026-12-24.log`).
 
-Ghi chú khi ghép vào bản Word: các sơ đồ Mermaid cần xuất thành ảnh và đánh số theo chú thích **Hình 4.x**; bảng giữ chú thích **Bảng 4.x**. Mục 4.5.3 (telemetry) và bảng `simulator_runs` thuộc nhánh `feat/sp3-be-telemetry-simulator`, cần merge trước khi nộp.
+Ghi chú khi ghép vào bản Word: các sơ đồ Mermaid cần xuất thành ảnh và đánh số theo chú thích **Hình 4.x**; bảng giữ chú thích **Bảng 4.x**.
 
 ## Chương 4 Thiết kế cơ sở dữ liệu và Backend
 
@@ -109,6 +109,10 @@ erDiagram
         float svm
         float pitch
         timestamp created_at "UTC, giờ backend nhận"
+        float svm_min
+        float svm_max
+        int sample_count
+        float impact_g
     }
     fall_events {
         serial id PK
@@ -175,6 +179,7 @@ Một số quyết định thiết kế đáng chú ý:
 | `002_event_storage.sql` | Lưu trữ sự kiện, chỉ mục `telemetry_logs (device_id, created_at)` (Trần Đình Nam, đã merge) | SP3-INF |
 | `003_command_logs.sql` | Thêm cột vòng đời lệnh và hai chỉ mục cho `command_logs` | SP3-BE-02 |
 | `004_simulator_runs.sql` | Tạo bảng `simulator_runs` | Bổ sung SP3 |
+| `005_telemetry_extrema.sql` | Thêm `svm_min`, `svm_max`, `sample_count`, `impact_g` vào `telemetry_logs` để hiển thị đỉnh gia tốc và ngưỡng hiện hành trên dashboard (Phạm Việt Tiến, `2fa7aa6`) | SP4-HW |
 
 Mỗi migration đã được chạy hai lần liên tiếp trên PostgreSQL 17 với cả lược đồ cũ lẫn lược đồ mới. Kiểm thử tích hợp sau đó đều đạt.
 
@@ -321,7 +326,7 @@ Phản hồi thành công có dạng `{ data, meta? }`, phản hồi lỗi có d
 
 Backend được kiểm thử ở bốn mức, số liệu chi tiết trong `docs/VALIDATION.md`:
 
-1. **Kiểm thử đơn vị** (`npm test`, 122 bài tính cả nhánh telemetry): HTTP thật với CSDL và broker giả lập. Bao gồm cả các trường hợp lỗi như payload sai, CSDL mất kết nối, broker không PUBACK, Telegram trả 429.
+1. **Kiểm thử đơn vị** (`npm test`, 130 bài): HTTP thật với CSDL và broker giả lập. Bao gồm cả các trường hợp lỗi như payload sai, CSDL mất kết nối, broker không PUBACK, Telegram trả 429.
 2. **Kiểm thử tích hợp với PostgreSQL 17 thật**: cảnh báo, lệnh, REST, heartbeat, telemetry và simulator. Mỗi bài tạo database dùng một lần, chạy migration hai lần, rồi xóa dữ liệu thử.
 3. **Kiểm thử đầu-cuối trên máy**: Mosquitto thật với mật khẩu và ACL của dự án, `server.js`, một client Socket.io đóng vai dashboard, và script `demo_device` đóng vai vòng tay. Client nhận đủ telemetry và cảnh báo ngã; CSDL có đúng một sự kiện; thiết bị nhận `event_ack`. Bộ Postman Collection (17 request chính và 2 request simulator) chạy bằng newman với backend thật đều đạt.
 4. **Thử với dịch vụ thật** (23/12/2026): backend chạy với Mosquitto và PostgreSQL của dự án, bot Telegram thật và Gmail SMTP. Một cảnh báo ngã mô phỏng tạo đúng một tin trong nhóm Telegram (kèm hai nút) và một email. Bấm **Đã hỗ trợ an toàn** trên Telegram làm sự kiện chuyển sang `is_resolved = true` trong CSDL và tin nhắn được sửa, ghi tên người xử lý và thời điểm.
@@ -335,6 +340,7 @@ Một số lỗi cố ý (ví dụ publish lệnh trước khi ghi CSDL, bỏ ki
 | MQTT publish → client Socket.io nhận (30 lần) | Trung bình ~4 ms, tối đa 6,5 ms | Loopback, PostgreSQL thật, peer MQTT giả |
 | Lần đầu qua Mosquitto thật | 46,6 ms (gồm mở kết nối CSDL) | Máy cục bộ |
 | Stack của dự án, Telegram và Gmail thật bật (23/12/2026) | 48,1 ms từ lúc nhận tới lúc lưu và phát Socket.io | Mosquitto có mật khẩu/ACL, PostgreSQL 17, thiết bị mô phỏng |
+| Vòng tay thật ESP8266 chạy pin không dây (24/12/2026, 9 ca `FALL_CONFIRMED`) | 3,4–6,2 ms (trung bình 4,49 ms) | `esp8266_tien_01` qua MQTT/TLS 1.2, PostgreSQL 17, 8 ca online + 1 ca gửi bù offline |
 | Mục tiêu SP2-BE-01 | < 100 ms | — |
 
 Các số trên chỉ đo đoạn xử lý trong backend trên một máy, **không** phải độ trễ đầu-cuối của hệ thống. Nhóm quyết định không đo độ trễ đầu-cuối (từ lúc va chạm tới lúc dashboard hiển thị, mốc A0/A1 → C) trong phạm vi đồ án, vì phép đo cần vòng tay đeo trên người, Wi-Fi thật và đồng bộ đồng hồ giữa ba máy. Công cụ đo đã được chuẩn bị sẵn (`LATENCY_LOG`, `npm run latency:report`, xem `docs/LATENCY_TOOLING.md`) để đo khi phát triển tiếp.
